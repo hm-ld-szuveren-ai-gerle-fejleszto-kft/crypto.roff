@@ -4,14 +4,27 @@
 .SH
 Cél és előfeltételek
 .PP
-:3 Az RSA a nyilvános kulcsú kriptográfia klasszikusa, de a nyers művelet önmagában cooked.
+:3 Az RSA a nyilvános kulcsú kriptográfia klasszikusa, de a nyers művelet önmagában cooked. A matematikai korrektség nem egyenlő a biztonságos használattal.
 .PP
-Előfeltétel a moduláris aritmetika és az Euler-φ fogalma. A fejezet a kulcsgenerálást, a titkosítást és az aláírást külön kezeli.
+Előfeltétel a moduláris aritmetika és az Euler-függvény fogalma. A fejezet a kulcsgenerálást, a titkosítást és az aláírást külön kezeli. A cél megérteni, miért kell OAEP-et titkosításhoz és PSS-t aláíráshoz használni, valamint miért nem szabad nyers RSA-t alkalmazni.
+.PP
+Az RSA-nál a nyilvános kulcs a modulust és a nyilvános kitevőt tartalmazza. A privát kulcs a privát kitevőt és a kulcsgenerálás titkos paramétereit őrzi. A titkosítás és az aláírás ugyanazon az alapműveleten nyugszik, de teljesen külön paddingje és protokollja van. A két műveletet nem szabad felcserélni.
+.PP
+A fejezet laboratóriumi számolásokat használ. A p = 3 és q = 11 csak a korrektséget mutatja; nem biztonságos kulcs. Nincs benne valódi privát kulcs, valódi aláírás vagy éles kulcsgenerálási parancs. A valódi megvalósítást auditált library-nek kell elvégeznie. :3
 .SH
 Fogalmak
 .TP
 RSA kulcs
-A nyilvános kulcs a modulust és a nyilvános kitevőt tartalmazza; a privát kulcs a privát kitevőt.
+A nyilvános kulcs a modulust és a nyilvános kitevőt tartalmazza; a privát kulcs a privát kitevőt és a generálás titkos adatait.
+.TP
+Modulus
+A két nagy prím szorzata; a nyilvános kulcs méretének alapja.
+.TP
+Publikus kitevő
+A titkosításhoz és az aláírás ellenőrzéséhez használt nyilvános kitevő; gyakori választás a 65537.
+.TP
+Privát kitevő
+A moduláris inverz a nyilvános kitevőhöz; titokban tartandó.
 .TP
 OAEP
 Optimal Asymmetric Encryption Padding; titkosításhoz használt padding séma.
@@ -21,30 +34,326 @@ Probabilistic Signature Scheme; aláíráshoz használt padding séma.
 .TP
 Nyers RSA
 A padding nélküli alapművelet; nem biztonságos alkalmazási mód.
+.TP
+CRT
+Chinese Remainder Theorem; a privát művelet gyorsítása moduláris bontással, de side-channel védelmet igényel.
+.TP
+Padding oracle
+Eltérő hibaüzenetek, amelyek a padding vagy a dekódolás részleteit szivárogtathatják.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Művelet@Nyilvános kulcs@Privát kulcs
+Titkosítás@Modulus és publikus kitevő@OAEP és privát művelet
+Aláírás@Üzenet és modulus@PSS és privát aláírás
+Ellenőrzés@Nyilvános kulcs@Nem szükséges privát kulcs
+.TE
+.ps 10
+.vs 12
+.SH
+Az RSA alapművelete és a padding
+.PP
+Az RSA alapművelete a moduláris hatványozás. Ha m az üzenet képviselete, akkor c = m^e mod n a titkosított érték, és m = c^d mod n a visszafejtés. A nyilvános és a privát kitevő úgy választandó meg, hogy e d = 1 mod phi(n) teljesüljön, ahol phi(n) = (p mínusz 1) szorozva (q mínusz 1).
+.PP
+A valódi RSA nem közvetlenül az üzenet bájtjait hatványozza. Az OAEP véletlenszerű seedet, hash-t és MGF1-et használ a bemenet kódolásához. A PSS véletlenszerű saltet és hash alapú ellenőrzést ad az aláíráshoz. A padding nem dísz: nélküle a művelet malleábilis és strukturált támadásoknak van kitéve.
+.PP
+A kulcsgenerálásnál két nagy, véletlenszerű prímet kell választani, majd ellenőrizni kell a modulus és a kitevők kapcsolatát. A prímgeneráláshoz megbízható véletlenszám kell. A kis prímek, az ismétlődő kulcsok és a gyenge véletlen cooked. A privát kulcsot nem szabad nyilvános kulccsal összekeverni.
 .SH
 Munkált példa
 .PP
-Játékpélda: p = 3 és q = 11, ezért n = 33 és φ(n) = 20. Ha e = 3, akkor d = 7, mert 3*7 = 21 és 21 mod 20 = 1. Üzenet m = 2 esetén a titkosított érték 2 a 3. hatványa mod 33 = 8; a visszafejtés 8 a 7. hatványa mod 33 = 2.
+Játékpélda: p = 3 és q = 11, ezért n = 33 és phi(n) = (3 mínusz 1) szorozva (11 mínusz 1) = 20. Ha e = 3, akkor d = 7, mert 3 szorozva 7 = 21 és 21 mod 20 = 1. A nyilvános kulcs tehát n = 33 és e = 3, a privát kitevő d = 7.
 .PP
-Ez a számolás csak a korrektséget mutatja. A valós RSA kulcsok nagyok, és a padding, a kulcsgenerálás, a véletlen és a használati mód is számít.
+Üzenetként m = 2 szerepel. A titkosított érték c = 2 a 3. hatványa mod 33 = 8. A visszafejtés 8 a 7. hatványa mod 33 = 2. A számolás igazolja a kulcsok kompatibilitását, de nem biztonságos RSA-megvalósítás.
+.PP
+A moduláris lépéseket így lehet ellenőrizni. Kettő a harmadikon egyenlő nyolccal. Nyolc a másodikon mod 33 = 64 mod 33 = 31, a negyediken = 31 a négyzete mod 33 = 4, a hetediken pedig a negyedik, a második és az első hatvány szorzata = 4 szorozva 31 szorozva 8 mod 33 = 2. A kis számok miatt minden lépés kézzel ellenőrizhető.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Lépés@Számolás@Eredmény
+Modulus@3 szorozva 11@33
+Euler-függvény@(3 mínusz 1) szorozva (11 mínusz 1)@20
+Privát kitevő@3 szorozva 7 mod 20@1
+Titkosítás@2 a 3. hatványa mod 33@8
+Visszafejtés@8 a 7. hatványa mod 33@2
+.TE
+.ps 10
+.vs 12
+.PP
+A valódi kulcsoknál a modulusnak legalább 2048 bitesnek kell lennie, ami a mai gyakori alsó küszöb. A biztonsági követelmény és az élettartam szerint nagyobb modulus is indokolt lehet. A 3072 bites modulus nagyobb tartalékot ad. A kulcshossz önmagában nem bizonyíték; a prímgenerálás, a véletlen, a padding és a library ugyanolyan fontos.
+.PP
+A laborpélda üzenete kisebb a modulusnál, és a számolás nem használ paddinget. Éles rendszerben az üzenetet OAEP kódolja, a kimenet pedig a modulus méretéhez igazodik. A nyers matematikai példa ezért csak az RSA alapműveletét mutatja be, nem egy használható titkosítási protokollt.
+.SH
+Kulcsgenerálás és kulcskezelés
+.PP
+A kulcsgenerálás első lépése a véletlen létrehozása. A prímkereséshez és a véletlenszerű seedhez megbízható generátort kell használni. A generátor hibája vagy az ismétlődő állapot az egész kulcsot kiszámíthatóvá teheti. A generálás után a nyilvános kulcsot szabad terjeszteni, a privát kulcsot viszont védett helyen kell tárolni.
+.PP
+A nyilvános kitevő gyakran 65537, mert jól támogatott és hatékony. A kitevő választása nem helyettesíti a modulus méretét és a prím ellenőrzését. A privát kulcs tárolásakor a hozzáférési jogokat, a verziót és a helyreállítási eljárást is dokumentálni kell. A kulcs nem kerülhet forráskódba, naplóba vagy tesztfájlba.
+.PP
+A CRT gyorsíthatja a privát műveletet, de a kínai maradéktétel szerinti bontás külön védelmet igényel. Az időzítés és a hibaüzenetek szivárogtathatják a privát információt. A library-nek side-channel ellenálló megvalósítást kell biztosítania; a felhasználói kód ne mérje vagy naplózza a köztes értékeket.
+.PP
+A kulcsrotációkor a régi nyilvános kulcsot nem szabad egyszerűen törölni, ha a régi aláírásokat vagy titkosított adatokat még ellenőrizni kell. A kulcs verziója és az érvényességi idő legyen nyilvántartva. A privát kulcs elvesztése nem azt jelenti, hogy a korábbi adatok mind elvesznek, de a helyreállítás külön folyamatot igényel.
+.SH
+OAEP titkosításhoz
+.PP
+Az OAEP célja, hogy a nyers RSA bemenete véletlenszerű és strukturált legyen. A séma az üzenetet hash és MGF1 műveletekkel keveri össze egy véletlenszerű seeddel. A véletlen miatt ugyanaz a nyílt szöveg ugyanazzal a nyilvános kulccsal különböző titkosított értékeket adhat. Ez megakadályozza a nyers RSA bizonyos malleációs és azonosítási támadásait.
+.PP
+Az OAEP paraméterei a hash, a MGF1 és a label. A hash és a MGF1 típusának azonosnak vagy a szabvány szerint kompatibilisnek kell lennie. A label egy opcionális kontextus, amelyet a séma hitelesít. Ha a küldő és a fogadó különböző paramétert használ, a dekódolás hibát ad. A library alapértelmezett beállításait nem szabad vakon megváltoztatni.
+.PP
+Az OAEP nem ad külön protokollhitelesítést a felek identitásáról. A nyilvános kulcs eredetét külön kell hitelesíteni, például tanúsítvánnyal vagy aláírással. A dekódolás hibakezelésének egységesnek kell maradnia, különben padding oracle keletkezhet. A sikertelen OAEP művelet nem adhat részletes információt a padding állapotáról.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+OAEP lépés@Miért szükséges
+Véletlen seed@A titkosítás véletlenszerű legyen
+Hash és MGF1@A bemenet strukturált keverése
+Label és kontextus@A protokollkontextus kötés
+Egységes hiba@A padding oracle elkerülése
+.TE
+.ps 10
+.vs 12
+.SH
+PSS aláíráshoz
+.PP
+A PSS célja, hogy egy üzenet aláírása véletlenszerű saltet és hash alapú ellenőrzést használjon. Az aláírás létrehozásakor a library az üzenet hash-ét, a saltet és a MGF1-et kombinálja, majd a privát RSA műveletet hajtja végre. Az ellenőrzés a nyilvános kulccsal végzi el ugyanazt a padding-ellenőrzést.
+.PP
+A PSS nem az OAEP fordítottja. Az OAEP titkosít, a PSS aláír. A salt hossza, a hash és a MGF1 paraméterei a szabvány szerint rögzítendők. A verifikációnak szigorúan kell ellenőriznie a paddinget; a laza ellenőrzés hamis aláírásokat engedhet meg. A privát kulcsot nem szabad a verifikációhoz használni.
+.PP
+A digitális aláírás azt bizonyítja, hogy a privát kulcs birtokosa aláírta az üzenetet. Nem bizonyítja automatikusan, hogy az üzenet igaz vagy hogy a kulcs birtokosa megbízható. A kulcs hitelesítése és az üzenet jelentése külön feladat. A PSS véletlen salt használata miatt ugyanaz az üzenet különböző aláírásokat adhat, de mindegyik érvényes lehet.
+.PP
+Az aláírás ellenőrzésekor az üzenet bájtjait pontosan kell venni. A karakterkódolás, a sorvég vagy a fejléc megváltoztatása hibát kell okoznia. Ha egy protokoll csak a hash-t aláírja, a hash bemenetének egyértelműnek kell lennie. A saját aláírási séma cooked.
+.SH
+Nyers RSA és a malleáció
+.PP
+A nyers RSA multiplicatív tulajdonsága miatt nem biztonságos alkalmazási mód. Ha c1 = m1^e mod n és c2 = m2^e mod n, akkor a c1 szorozva c2 mod n egyenlő (m1 szorozva m2)^e mod n értékével. Egy támadó így módosíthatja a titkosított üzenetet anélkül, hogy ismerné a privát kulcsot.
+.PP
+Az OAEP és a PSS ezt a nyers szerkezetet kerüli meg a paddinggel. A padding nem csupán a méretet igazítja, hanem a bemenetet véletlenszerűvé és strukturálttá teszi. A saját padding vagy a saját hash kombináció cooked. A library szabványos OAEP és PSS megvalósítása a jó választás.
+.PP
+Az RSA titkosítás és aláírás esetén a kulcsfelhasználás is külön legyen. Ha ugyanazt a privát kulcsot mindkét célra használjuk, egy protokollhiba átléphet az egyik műveletből a másikba. A kulcsok cél szerint szétválasztása és a protokoll verzió ellenőrzése kötelező. :3
+.SH
+Megvalósítás és FIPS kontextus
+.PP
+Az RSA algoritmus a FIPS 186-5 digitális aláírási szabvány keretében szerepel. Az OAEP és a PSS paraméterei a vonatkozó szabvány szerint választandók. A FIPS 140-3 modulhitelesítés nem azt jelenti, hogy minden RSA kód vagy minden kulcshossz automatikusan jóváhagyott. A modul, az algoritmus, az üzemmód és a kulcskezelés együtt számít.
+.PP
+A library verzióját és a használt paramétereket dokumentálni kell. A kulcsgeneráláshoz és a privát műveletekhez auditált implementáció kell. A nyers RSA, a kis modulus és a saját padding nem elfogadható. A tesztadatok legyenek nyilvánosak és ártalmatlanok; nem szabad valódi privát kulcsot vagy aláírást használni.
+.PP
+A review során ellenőrizni kell a véletlen generátort, a prímtesztet, az OAEP és PSS paramétereit, a hibakezelést és a kulcs tárolását. A negatív tesztek között szerepeljen a rossz padding, a módosított üzenet, a rossz hash és a csonkított aláírás. A fail closed elv szerint egy hibás művelet nem adhat érvényesnek látszó eredményt.
+.SH
+Az RSA kulcs matematikai részletei
+.PP
+Az RSA kulcsgenerálásnál a p és q páratlan prím. A n = p szorozva q modulus nyilvános, de a prímtényezők titkosak. Az Euler-függvény phi(n) = (p mínusz 1) szorozva (q mínusz 1). A nyilvános kitevő e és a privát kitevő d moduláris inverzei egymásnak, vagyis e d = 1 mod phi(n). A d létezéséhez e-nek relatív prímnek kell lennie phi(n)-hez képest.
+.PP
+A gyakorlatban a Carmichael-függvény lambda(n) is szerepelhet a kulcsleírásban. A lambda(n) a csoport exponentje, amely osztja a phi(n) értékét és kisebb vagy egyenlő lehet annál. A library a szabványos kulcsformátumot és a kulcsparamétereket kezeli; a felhasználói kód ne számolja saját maga a privát kitevőt. A matematikai inverz csak a korrektség feltétele, nem biztonsági garancia.
+.PP
+A prímteszt és a véletlen együtt működik. Ha a véletlenszám-generátor ismétlődő sorozatot ad, a prímek is kiszámíthatók lehetnek. Ha a prímteszt hibás, a modulus nem lesz megfelelő. A kulcsgenerálást ezért auditált library-nek kell elvégeznie, és a generálás paramétereit dokumentálni kell. A kis p = 3 és q = 11 példa csak a műveletet mutatja.
+.PP
+A modulus mérete és a biztonsági igény együtt értékelendő. A 2048 bites modulus a mai gyakori alsó küszöb, a 3072 bites modulus nagyobb tartalékot ad. A pontos minimum a rendszer biztonsági követelményétől és az adat élettartamától függ. A nagy modulus sem ment fel a helyes véletlen, a padding és a privát kulcs védelme alól. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Matematikai elem@Szerepe@Gyakori hiba
+p és q@A modulus prímtényezői@Kis vagy ismétlődő prímek
+phi vagy lambda@A kitevők kapcsolata@A privát inverz hiánya
+n@Nyilvános modulus@Kis kulcshossz
+e és d@Nyilvános és privát kitevő@Nyers RSA használata
+.TE
+.ps 10
+.vs 12
+.SH
+Az OAEP kódolás és dekódolás részletei
+.PP
+Az OAEP kódolásnál az üzenet és a label hash-elését, valamint egy véletlenszerű seedet használnak. A seedet és az üzenetet MGF1 maszkokkal keverik össze; a létrejövő struktúra pontosan a modulus méretéhez igazodik. A dekódolás fordított lépésekkel ellenőrzi a belső struktúrát és a label hash-ét.
+.PP
+A seed véletlenszerűsége miatt ugyanaz az üzenet különböző OAEP kimenetet ad. Ez nem hiba, hanem a séma tervezett tulajdonsága. A MGF1 maszkok a hash kimenetét ismétlik és kombinálják a bemenettel. A részletek a szabványban vannak rögzítve; a saját maszk vagy a saját hash cooked.
+.PP
+A dekódolásnál több hiba is előfordulhat: rossz seed struktúra, rossz label, csonkított bemenet vagy érvénytelen padding. A külső rendszernek ezeket egységesen kell kezelnie. Ha a válasz megmondja, hogy a seed vagy a label melyik része hibás, a támadó padding oracle-t kaphat. A fail closed elv szerint egy hibás OAEP művelet nem adhat nyílt szöveget.
+.PP
+Az OAEP bemenetének maximális hossza a modulus méretétől, a hash méretétől és a label hosszától függ. A library ellenőrzi a korlátot. A túl nagy üzenetet nem szabad csonkítani, hanem más titkosítási séma vagy külön protokoll kell. A kulcs és a label verzióját a protokollban rögzíteni kell.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+OAEP hiba@Várt kezelés
+Rossz seed struktúra@Általános dekódolási hiba
+Rossz label@Azonos külső hiba
+Csonkított bemenet@Elutasítás
+Túl hosszú üzenet@A korlát ellenőrzése, nem csonkítás
+.TE
+.ps 10
+.vs 12
+.SH
+A PSS aláírás és verifikáció részletei
+.PP
+A PSS aláírásnál a library az üzenet hash-ét, egy véletlenszerű saltet és a MGF1 maszkokat használja. A salt hossza és a hash-paraméter a szabvány szerint rögzített. A privát RSA művelet után az aláírás a modulus méretének megfelelő bájtfolyam. A verifikáció a nyilvános kulccsal végzi el a fordított padding-ellenőrzést.
+.PP
+A PSS salt véletlenszerűsége miatt ugyanaz az üzenet különböző aláírásokat adhat. Az aláírások mégis érvényesek lehetnek, ha a verifikáció helyes. A salt nem titok; a privát kulcs viszont titok. A verifikációhoz elég a nyilvános kulcs és az aláírás; a privát kulcsot nem szabad kérni.
+.PP
+A verifikációnak szigorúan kell ellenőriznie a padding szerkezetét. Ha a library csak részben ellenőrzi a struktúrát, egy hibás aláírás is elfogadható lehet. Az üzenet kódolását és a hash bemenetét egyértelműen kell rögzíteni. A cél szerinti szétválasztás megakadályozza, hogy egy másik protokoll aláírása érvényesnek látszódjon.
+.PP
+A kulcsfelhasználás elkülönítése különösen fontos. Ha egy privát kulcsot OAEP titkosításra és PSS aláírásra is használunk, egy protokollhiba átléphet a két művelet között. A legjobb gyakorlat a célok szerint külön kulcsok használata. A kulcs verzióját és az engedélyezett műveleteket a kulcskezelő rendszer írja le.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+PSS ellenőrzés@Mit bizonyít?
+Hash és salt@Az üzenet és a padding kapcsolata
+MGF1 maszk@A struktúra keverése
+Nyilvános kulcs@Az aláírás eredetének matematikai ellenőrzése
+Kulcs verzió@A kulcs érvényességének és céljának kezelése
+.TE
+.ps 10
+.vs 12
+.SH
+A kulcshossz és a biztonsági paraméterek
+.PP
+Az RSA biztonságát nem egyetlen szám írja le. A modulus mérete a nyilvános kulcs méretét és a faktorizációs nehézséget befolyásolja, de a prímgenerálás minősége és a privát kulcs védelme ugyanolyan fontos. A 1024 bites modulus már nem megfelelő új rendszerekhez. A 2048 bites modulus gyakori alsó küszöb, a 3072 bites vagy nagyobb modulus nagyobb tartalékot adhat.
+.PP
+A publikus kitevő választása nem helyettesíti a modulus méretét. A 65537 gyakori és hatékony választás, de egy gyenge véletlenszám-generátorral vagy hibás prímteszttel előállított kulcs továbbra is használhatatlan. A privát kitevő hossza és a CRT paraméterei szintén a library feladatai. A kulcsgenerálás után a nyilvános és a privát részt külön kell kezelni.
+.PP
+A kulcs élettartama is számít. Egy hosszú ideig használt kulcs nagyobb kárt okozhat egy későbbi kompromittálódáskor. A rotáció során a régi nyilvános kulcsot csak addig kell megőrizni, amíg a régi aláírások és titkosított adatok ellenőrzéséhez szükség van rá. A privát kulcs elvesztése nem jelenti automatikusan a korábbi adatok elvesztését, de a helyreállítás külön eljárás.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Paraméter@Példás irányelv@Mit nem bizonyít
+Modulus@2048 bit minimum, nagyobb tartalék választható@A prímgenerálás minőségét
+Publikus kitevő@gyakran 65537@A modulus biztonságát
+Privát kulcs@Védett tárolás és verzió@A nyilvános terjesztést
+Padding@Szabványos OAEP vagy PSS@A library helyes használatát
+.TE
+.ps 10
+.vs 12
+.SH
+Hibakezelés és negatív tesztmátrix
+.PP
+Az RSA rendszerekben a hiba nem mindig ugyanazt jelenti. Egy rossz OAEP label, egy rossz PSS salt vagy egy csonkított aláírás különböző belső okokból származhat. A külső felületnek mégis egységes hibát kell adnia, különben a válaszok padding oracle-t vagy kulcsinformációt szivárogtathatnak. A belső naplóban a kulcsverzió és a hiba kódja szerepelhet, a privát kulcs nem.
+.TP
+Nyers RSA malleáció
+A padding nélküli műveletet el kell utasítani; az OAEP vagy a PSS kötelező.
+.TP
+Rossz OAEP label
+A dekódolásnak általános hibát kell adnia, nyílt szöveg nélkül.
+.TP
+Rossz PSS salt vagy hash
+Az aláírás verifikációját el kell utasítani.
+.TP
+Csonkított aláírás
+A modulus méretéhez igazodó bemenetet kell ellenőrizni; a csonkítás nem elfogadható.
+.TP
+Kulcsfelhasználás keverése
+A titkosítási és az aláírási kulcsokat külön kell kezelni; a protokollhiba fail closed legyen.
+.TP
+Véletlenszám-hiba
+A kulcsgenerálást le kell állítani, és nem szabad ismétlődő privát kulcsot létrehozni.
+.PP
+A negatív tesztek között szerepeljen a módosított üzenet, a rossz nyilvános kulcs, a rossz hashparaméter és a kulcsverzió cseréje. A pozitív teszt csak azt mutatja, hogy a helyes művelet működik. A review során azt is ellenőrizni kell, hogy a library nem ad-e ki részletes padding hibát. A tesztadatok legyenek nyilvánosak és ártalmatlanok.
+.PP
+A FIPS-es környezetben a modulhitelesítés és az algoritmus státusza külön dokumentálandó. Az RSA aláíráshoz a FIPS 186-5 a releváns szabvány, de a modul hitelesítése nem helyettesíti a helyes paramétereket. Az OAEP és a PSS használatakor a konkrét library és a szabvány beállításait kell ellenőrizni. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Review kérdés@Elvárt válasz
+Padding szabványos@OAEP titkosításhoz, PSS aláíráshoz
+Hiba egységes@Nincs részletes padding oracle
+Kulcs védett@Nincs kulcs a kódban vagy a naplóban
+Teszt negatív@A hibás bemeneteket elutasítja
+.TE
+.ps 10
+.vs 12
+.SH
+A titkosítási és aláírási folyamatok összehasonlítása
+.PP
+A titkosítási folyamatban a küldő OAEP-pel kódolja az üzenetet, majd a nyilvános RSA műveletet hajtja végre. A fogadó a privát kulccsal dekódol, és csak érvényes padding esetén használja az üzenetet. A nyilvános kulcs eredetét külön kell hitelesíteni, mert a matematikai művelet önmagában nem azonosítja a küldőt.
+.PP
+Az aláírási folyamatban az aláíró PSS-sel aláírást készít az üzenethez, majd a privát RSA művelettel létrehozza az aláírást. A verifikátor a nyilvános kulccsal ellenőrzi a paddinget és a hash-t. A sikeres verifikáció azt jelenti, hogy a privát kulcs birtokosa aláírta az adott bájtokat, nem azt, hogy az üzenet tartalma igaz.
+.PP
+A két folyamat kulcsfelhasználása külön kell legyen. A titkosítási kulcsot ne használjuk aláírásra, és az aláírási kulcsot ne használjuk titkosításra. A kulcs verziója és a protokoll azonosítója legyen a transzkript része. Ha egy protokollhiba átlép a két művelet között, a rendszernek zártan kell elutasítania.
+.PP
+A hibakezelésnél az OAEP dekódolás és a PSS verifikáció nem adhat részletes padding-információt. A külső válasz legyen általános, a belső napló pedig csak a szükséges verzió- és hibaadatokat tartalmazza. A tesztadatok legyenek ártalmatlanok, és ne tartalmazzanak valódi privát kulcsot. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Folyamat@Padding@Eredmény és határ
+OAEP titkosítás@OAEP és nyilvános RSA@Csak érvényes dekódolás után üzenet
+PSS aláírás@PSS és privát RSA@Az aláírás az üzenethez kötött
+Nyilvános verifikáció@PSS ellenőrzés@A kulcs eredetét külön kell hitelesíteni
+.TE
+.ps 10
+.vs 12
+.SH
+Az RSA kulcs életciklusa és helyreállítása
+.PP
+A kulcs életciklusa a generálással kezdődik, majd a nyilvános rész terjesztése és a privát rész védelme következik. A használat során a kulcs verzióját és az engedélyezett műveleteket kell nyilvántartani. A rotációkor a régi kulcsot csak addig szabad megőrizni, amíg a régi aláírások és titkosított adatok ellenőrzéséhez szükség van rá.
+.PP
+A visszavonás nem ugyanaz, mint a rotáció. A visszavonás azt jelzi, hogy a kulcs nem megbízható többé, míg a rotáció új kulcsot ad. A régi aláírásokat továbbra is ellenőrizni kell a régi nyilvános kulccsal, de az új üzeneteket új kulccsal kell védeni. A visszavonási lista és a tanúsítvány státusza külön protokollfeladat.
+.PP
+A helyreállításkor meg kell határozni, hogy a privát kulcs elveszett-e vagy csak a hozzáférés sérült. Ha a privát kulcs kiszivárgott, a korábbi adatok védelme nem állítható vissza automatikusan. Az új kulcsot külön azonosítóval kell létrehozni, és a régi transzkripteket nem szabad az új kulccsal hitelesíteni. A backupok és a dumpok kezelése külön eljárás.
+.PP
+A kulcs életciklusa tehát nem egyetlen fájl másolása. A generálás, a tárolás, a használat, a rotáció és a visszavonás külön felelősségi körök. A review során azt is ellenőrizni kell, hogy a régi kulcsok nem maradnak-e véletlenül aktívak a nyilvános terjesztésben. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Életciklus szakasza@Kötelező teendő
+Generálás@Megbízható véletlen és prímteszt
+Terjesztés@Nyilvános kulcs és hitelesítés
+Használat@Cél szerint szétválasztott kulcs
+Rotáció@Verzió és régi adatok kezelése
+Visszavonás@Státusz és új kulcs kezelése
+.TE
+.ps 10
+.vs 12
+.SH
+Az OAEP és a PSS hibáinak diagnosztikája
+.PP
+Ha az OAEP dekódolás hibás, először a kulcs verzióját, a labelt és a hash paramétert kell ellenőrizni. Ha a PSS verifikáció hibás, az üzenet bájtjait, a salt hosszát és a nyilvános kulcs azonosítóját kell összehasonlítani. A hiba nem feltétlenül a privát kulcs hibája; gyakran a protokollkontextus eltér.
+.PP
+A különböző hibaüzenetek padding oracle-t okozhatnak. Az OAEP esetében a seed struktúra, a label hash és a belső padding különböző okokból hibázhat, de a külső válasz ne árulja el, melyik történt. A PSS esetében a verifikációnak szigorúan kell ellenőriznie a struktúrát, és nem szabad részleges eredményt adnia.
+.PP
+A diagnosztikához tesztkulcsokat és tesztüzeneteket használjunk. A belső naplóban szerepelhet a kulcs verziója és a hiba kódja, de a privát kulcs és a nyers seed nem. Ha a hiba ismétlődik, a kulcsrotáció és a paraméter review szükséges. A fail closed elv szerint egy hibás művelet nem adhat érvényesnek látszó eredményt.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Tünet@Első ellenőrzés
+OAEP label hiba@Label és hash paraméter
+PSS verifikációs hiba@Üzenet bájtjai és salt
+Különböző külső hibák@Egységes hibakezelés
+Ismétlődő kulcs hiba@Véletlen és kulcsverzió
+.TE
+.ps 10
+.vs 12
 .SH
 Biztonsági határok
 .PP
-Titkosításhoz OAEP-et, aláíráshoz PSS-t használjunk a megfelelő szabvány és library szerint. A nyers RSA, a kis modulus és a saját padding mind cooked. A RSA aláírás és a RSA titkosítás nem ugyanaz a művelet.
+Titkosításhoz OAEP-et, aláíráshoz PSS-t használjunk a megfelelő szabvány és library szerint. A nyers RSA, a kis modulus és a saját padding mind cooked. Az RSA aláírás és az RSA titkosítás nem ugyanaz a művelet; a kulcsfelhasználást és a paddinget is külön kell kezelni.
 .PP
-:3 btw, a „nagy szám = biztonság” nem elég; a megvalósítás is számít.
+Az RSA matematikája egyszerű, a biztonságos használata nem az. A padding oracle, a malleáció, a gyenge véletlen és a side-channel mind valós kockázat. A library hiánya nem jogosít fel saját RSA vagy saját padding írására. :3 btw, a „nagy szám = biztonság” nem elég; a megvalósítás is számít.
 .SH
 Gyakorlatok
 .TP
 1
-Igazolja, hogy a példa d értéke 7. Megoldás: 3*7 mod 20 = 1.
+Igazolja a példa privát kitevőjét és visszafejtését. Megoldás: phi(33) = (3 mínusz 1) szorozva (11 mínusz 1) = 20, és 3 szorozva 7 mod 20 = 1, tehát d = 7. A titkosítás 2 a 3. hatványa mod 33 = 8, a visszafejtés pedig 8 a 7. hatványa mod 33 = 2. Ez csak a kis modulusos mechanika igazolása.
 .TP
 2
-Miért nem használunk nyers RSA-t? Megoldás: padding nélkül strukturált támadások és bizonytalanságok maradnak.
-.TP
-3
-Melyik padding kell titkosításhoz és melyik aláíráshoz? Megoldás: titkosításhoz OAEP, aláíráshoz PSS.
+Miért kell OAEP-et titkosításhoz és PSS-t aláíráshoz használni, és miért nem szabad nyers RSA-t alkalmazni? Megoldás: a nyers RSA malleábilis és padding nélküli, ezért strukturált támadásoknak van kitéve. Az OAEP véletlenszerű és strukturált titkosítási bemenetet ad, a PSS pedig szabványos aláírási paddinget. A két műveletet és a kulcsfelhasználást nem szabad felcserélni.
 .SH
 Összefoglaló
 .PP
-Az RSA matematikája egyszerű, a biztonságos használata nem az. A padding és a library a barátunk. :3
+Az RSA matematikája egyszerű, a biztonságos használata nem az. A modulus, a privát kitevő, a véletlen és a kulcskezelés együtt számít. Titkosításhoz OAEP-et, aláíráshoz PSS-t használjunk auditált library-vel. :3 A nyers RSA cooked, a szabványos padding és a helyes protokoll a barátunk.
