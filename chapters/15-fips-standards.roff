@@ -1,0 +1,82 @@
+.\" @section 15-fips-standards
+.NH
+15. FIPS-szabványok és megfelelés
+.SH
+Cél és előfeltételek
+.PP
+:3 A FIPS nem egyetlen pecsét, hanem szabványcsoport és hitelesítési folyamat.
+.PP
+Előfeltétel a kriptográfiai modul, az algoritmus és a kulcskezelés fogalma. A fejezet az összes releváns FIPS-szabványt és a kapcsolódó státuszokat tárgyalja.
+.SH
+Fogalmak
+.TP
+Modulhitelesítés
+A kriptográfiai modul biztonsági követelményeinek független vizsgálata és CMVP-listázása.
+.TP
+Algoritmus-megfelelés
+Egy algoritmus vagy implementáció megfelel egy szabványnak; ez nem azonos a modulhitelesítéssel.
+.TP
+CMVP
+A Cryptographic Module Validation Program; a validált modulok listáját és státuszát kezeli.
+.TP
+Biztonsági szintek
+A FIPS 140-3 négy növekvő minőségi szintet definiál a modul és környezete számára.
+.SH
+Munkált példa
+.PP
+A releváns szabványok: FIPS 140-3 a modulhoz; FIPS 197 az AES-hez; FIPS 180-4 upd1 a SHA-2-höz; FIPS 202 a SHA-3-hoz; FIPS 186-5 a digitális aláíráshoz; FIPS 198-1 a HMAC-hez. A FIPS 140-2, 186-4 és 196 történeti vagy átmeneti példák.
+.PP
+A posztkvantum-kör: FIPS 203 az ML-KEM kulcsbeágyazáshoz, FIPS 204 az ML-DSA aláíráshoz, FIPS 205 a SLH-DSA hash-alapú aláíráshoz. A FIPS 199 és 200 a biztonsági besorolást és minimumkövetelményeket adja; a FIPS 201-3 a PIV azonosítási keretrendszere.
+.TP
+FIPS 140-3
+Aktuális modul-szabvány; négy biztonsági szint.
+.TP
+FIPS 140-2
+Történeti/átmeneti; a CMVP oldala szerint 2026. szeptember 21. után a Historical listára kerül.
+.TP
+FIPS 197
+AES; 2001-es kiadás, 2023-as szerkesztési frissítés.
+.TP
+FIPS 180-4 upd1
+Aktuális SHA-2 kiadás; a 2012-es kiadás visszavont és helyettesített.
+.TP
+FIPS 186-5
+Aktuális DSS; a 186-4 2024-ben visszavont.
+.TP
+FIPS 198-1
+HMAC; a lekérdezett oldal szerint visszavonási és SP 800-224-átviteli tervezés szerepel.
+.TP
+FIPS 202
+SHA-3 és XOF-ek; frissítési megjegyzés is szerepel az oldalon.
+.TP
+FIPS 203, 204, 205
+ML-KEM, ML-DSA és SLH-DSA posztkvantum-szabványok.
+.TP
+FIPS 199, 200, 201-3
+Biztonsági besorolás, minimumkövetelmények és PIV azonosítás.
+.TP
+FIPS 196
+Történeti entity-authentication szabvány; 2015-ben visszavont.
+.PP
+Egy termék megfelelésének ellenőrzése: azonosítsd a modult, az algoritmust, a tanúsítványt és a környezeti korlátokat. A „FIPS-compliant” felirat önmagában cooked állítás.
+.SH
+Biztonsági határok
+.PP
+A szabvány jelenléte nem bizonyítja, hogy egy adott implementáció validált. A PQC-szabványok sem automatikusan integráltak minden library-be. A FIPS 198-1 és más kiadások státuszát a lekérdezés dátumával együtt kell kezelni.
+.PP
+:3 btw, a pecsét nem helyettesíti a threat modellt.
+.SH
+Gyakorlatok
+.TP
+1
+Mi a különbség a modulhitelesítés és az algoritmus-megfelelés között? Megoldás: az egyik a modul folyamatát, a másik az algoritmust vizsgálja.
+.TP
+2
+Melyik FIPS-szabvány kell SHA-3-hoz? Megoldás: FIPS 202.
+.TP
+3
+Miért nem elég azt mondani, hogy a termék FIPS-kompatibilis? Megoldás: modul-, algoritmus- és tanúsítványszintű ellenőrzés kell.
+.SH
+Összefoglaló
+.PP
+A FIPS-kör a moduloktól a posztkvantum-algoritmusokig terjed. A státusz és a hitelesítés a lényeg. :3
