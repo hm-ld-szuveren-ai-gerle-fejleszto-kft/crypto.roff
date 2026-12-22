@@ -1,0 +1,7 @@
+.hermes/
+.groff-font/
+build/
+*.pdf
+__pycache__/
+*.py[cod]
+.DS_Store
