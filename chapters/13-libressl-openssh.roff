@@ -4,47 +4,353 @@
 .SH
 Cél és előfeltételek
 .PP
-:3 A library használata nem kötelező; a forráskódja viszont forrás lehet.
+:3 A library használata nem kötelező; a forráskódja viszont forrás lehet. A hiányzó fájlt nem szabad kitalált bizonyítékkal pótolni; cooked.
 .PP
-Előfeltétel a secretbox és a kulcskezelés fogalma. A fejezet a vendored libsodium és LibreSSL snapshot-eken alapul, nem futtatandó library-ket igényel.
+Előfeltétel a secretbox, a kulcskezelés és a TLS vagy SSH alapfogalmainak ismerete. A fejezet a vendored LibreSSL snapshot build metadata-ját, a libsodiumhoz kapcsolódó forrásolvasást és az OpenSSH protokoll-, illetve konfigurációs határait tárgyalja. Nem telepít, fordít és nem futtat library-t.
+.PP
+A helyi LibreSSL snapshot szűrt forrásbázis. A build fájlok sok C forrást neveznek meg, de ezek egy része a snapshotban nem található meg. Ezért a fejezet pontosan megkülönbözteti a megfigyelt tényt, a belőle levont következtetést és a nem bizonyított állítást. Egy OpenSSH forrásfa sincs a vendored könyvtárban, ezért az OpenSSH része nem forráskód-review, hanem protokoll- és üzemeltetési elemzés.
 .SH
 Fogalmak
 .TP
 LibreSSL
-A portable snapshot a porting és build oldalát mutatja; nem minden algoritmusforrás ugyanabban a fában van.
+Az OpenSSL-ből kivált kriptográfiai és TLS könyvtárcsalád; a portable snapshot a platformos portolást és buildet mutatja be.
 .TP
 OpenSSH
-A SSH eszközcsomagja; a könyvben protokoll- és eszközpéldaként szerepel, nem kötelező futtatása.
+A Secure Shell eszközcsomagja. A könyvben protokoll- és konfigurációs példaként szerepel, nem kötelező futtatása.
 .TP
 Vendored snapshot
-A libsodium és LibreSSL forrásrepók másolata a vendor/ alatti, érintetlen forrásbázis.
+A vendor/ alatti forrásrepók helyi másolata. A tartalma és a hiányzó fájlok is a bizonyíték részét képezik.
+.TP
+Build metadata
+A Makefile.am és CMakeLists.txt fájlok, amelyek fordítási kapcsolatokat és elvárt forrásneveket írnak le; nem azonosak a C implementációval.
+.TP
+libcrypto, libssl és libtls
+A LibreSSL különböző rétegei. A build leírásából látható a felépítés, de a konkrét API viselkedése forráselemzést igényel.
+.TP
+Source evidence
+Megfigyelt forrásállítás. A fájlnév önmagában nem bizonyítja egy függvény működését vagy biztonságát.
+.TP
+Known hosts állomány
+Az SSH hosztkulcsok nyilvántartása. A hoszt identitás hitelesítése és a felhasználói azonosítás külön történik.
+.TP
+FIPS modulhitelesítés
+A kriptográfiai modul független validációja. A LibreSSL vagy OpenSSH név önmagában nem ad CMVP-tanúsítványt.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Bizonyíték típusa@Mit enged megállapítani@Mit nem enged megállapítani
+C forrás@A tényleges műveletet@A teljes library biztonságát
+Build metadata@A fordítási kapcsolatokat@A futási viselkedést
+Teszt szkript@A teszt szándékát@A teszt sikerességét
+Hiányzó fájl@A snapshot korlátját@A upstream hiba tényét
+.TE
+.ps 10
+.vs 12
 .SH
 Munkált példa
 .PP
-A libsodium secretbox forrása a vendor/libsodium/src/libsodium/crypto_secretbox/crypto_secretbox_easy.c fájlban olvasható. A crypto_secretbox_easy függvény a crypto_secretbox_detached hívását végzi el a MAC blokk elkülönítésével; a crypto_secretbox_open_easy pedig a túl rövid cipher szöveget elutasítja.
-.nf
-crypto_secretbox_easy(c, m, mlen, n, k)
-    return crypto_secretbox_detached(c + MACBYTES, c, m, mlen, n, k);
-.fi
-A kódolvasás azt mutatja, hogy a MAC és a titkosított adat külön logikai réteg; a hitelesítés nem dísz. A LibreSSL portable snapshot a build és porting részleteit adja, ezért nem állítunk róla olyan algoritmusfájlt, amely nincs benne.
+A vendor/libressl/README.md a snapshotban azt állítja, hogy a LibreSSL az OpenSSL 1.0.1g forkja, részben az OpenSSL 1.1 API-t támogatja, és az OpenSSL 3 API-t nem támogatja. Ez a README állítása, nem független bizonyíték minden különbözőségről. A verzió és a kompatibilitási állításokat a snapshot dátumához és a konkrét kiadáshoz kell kötni.
+.PP
+A vendor/libressl/ssl/Makefile.am több TLS 1.3 forrásnevet is felsorol, például a tls13_client.c, tls13_key_schedule.c és tls13_record.c fájlokat. Ugyanakkor a helyi ssl/ könyvtárban csak a build metadata található meg, a felsorolt C fájlok nem. A helyes következtetés tehát az, hogy a teljes forráselosztás ilyen fájlokat vár; a snapshotból a TLS 1.3 implementáció részletei nem olvashatók ki.
+.PP
+Ugyanez igaz a vendor/libressl/tls/Makefile.am által említett tls_verify.c, tls_ocsp.c és tls_config.c fájlokra. A nevek alapján sejthető a verifikáció, az OCSP és a konfiguráció szerepe, de a pontos ellenőrzési szabályok nem bizonyíthatók. A library nevéből vagy egy fájlnévből cooked következtetés lenne azt állítani, hogy minden tanúsítványt helyesen ellenőriz.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Megfigyelés@Lehetséges következtetés@Tiltott következtetés
+README kompatibilitási szöveg@A snapshot állítása@Minden API azonos
+Makefile TLS 1.3 fájlok@A teljes forrás elvárásai@A kód helyesnek bizonyult
+Hiányzó tls_verify.c@A snapshot csonka@Az upstream verifikáció hibás
+OpenSSH forrásfa hiánya@Nincs helyi kódreview@Az OpenSSH nem biztonságos
+.TE
+.ps 10
+.vs 12
+.PP
+A példa csak olvasási és elemzési lépéseket ír le. Nem futtatja a teszt szkripteket, és nem állítja, hogy a library működik vagy hibás. A forrásalapú munka éppen attól jó, hogy tudja, mi nem ismert. :3
+.SH
+A LibreSSL snapshot inventory-ja
+.PP
+A vendor/libressl/crypto/ könyvtárban a helyi snapshot arch, bn és compat almappákat, valamint build fájlokat tartalmaz. A crypto/Makefile.am sok további almappát említ, például aes, asn1, bio, ec, evp, rsa, x509 és másokat. Ezek nem mind léteznek a helyi snapshotban. A teljes upstream repository és a szűrt vendored snapshot ezért nem azonos bizonyítékbázis.
+.PP
+A vendor/libressl/tls/ és vendor/libressl/ssl/ könyvtárakban a helyi snapshot build fájlokat és néhány segédfájlt tartalmaz. A tls/Makefile.am libtls számára felsorolja a tls.c, tls_client.c, tls_config.c, tls_keypair.c, tls_ocsp.c, tls_verify.c és más forrásokat. A ssl/Makefile.am libssl és libbs kapcsolatokat, valamint TLS 1.2 és TLS 1.3 forrásneveket sorol fel. A lista a fordítási tervet mutatja, nem a tényleges kódot.
+.PP
+A vendor/libressl/tests/ szkriptjei szintén csak forrásanyagként olvashatók. A keypairtest.sh és tlstest.sh tesztfuttatást ír elő teszt tanúsítványokkal; az x509_verify.sh további generálást és takarítást végezne. Ezeket nem futtatjuk. A szkript azt mutatja, hogy a projekt tesztelni akar bizonyos műveleteket, nem azt, hogy a helyi snapshotban a teszt sikeres lenne.
+.PP
+A review első lépése ezért az inventory. Meg kell számolni, mely fájlok léteznek, melyek csak hivatkozottak, és melyek hiányoznak. Ezután külön kell választani a C implementációt, a fejlécet, a build leírást és a teszt szkriptet. Ha egy állításhoz nem létezik primer forrás, azt jelölni kell. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Inventory kategória@Helyi példa@Következtetési határ
+C implementáció@libsodium secretbox fájlok@A teljes C kód elérhetősége
+Fejléc@libsodium API deklarációk@A belső megvalósítás részletei
+Build fájl@LibreSSL Makefile.am@A fordított bináris viselkedése
+Teszt szkript@LibreSSL shell szkriptek@A teszt tényleges eredménye
+.TE
+.ps 10
+.vs 12
+.SH
+Véletlen forrás és fork-kezelés
+.PP
+A crypto/Makefile.am.arc4random feltételesen compat/arc4random.c és platformos getentropy forrásokat sorol fel, ha a megfelelő ARC4RANDOM_BUF vagy GETENTROPY szolgáltatás hiányzik. A compat/arc4random.h operációs rendszer szerint választ platformos hook-ot. Ezek a fájlok azt mutatják, hogy a portabilitás a véletlenforráshoz is kapcsolódik.
+.PP
+A helyi compat/ könyvtárban az arc4random.h megtalálható, de az arc4random.c és a getentropy_linux.c nem. Ezért a snapshotból nem olvasható ki, hogy a Linuxos fallback pontosan hogyan seedeli vagy frissíti az állapotot. A build metadata alapján csak azt állíthatjuk, hogy ilyen forrásokat vár a fordítási terv.
+.PP
+A tests/arc4randomforktest.sh négy meghívást ír le, alap, bájt, process és kombinált móddal. A szkript nem futtatandó ezen a munkaterületen. A fork-teszt szándéka a generátor állapotának vizsgálata; a helyes biztonsági követelmény, hogy a klónozott folyamatok ne kapjanak azonos kulcsanyagot.
+.PP
+A helyes következtetés: a forrás hiánya nem bizonyít forkhibát. A biztonságos tervezés mégis megköveteli a platform specifikus fork-kezelést és a véletlenforrás hibaállapotának ellenőrzését. Aki ezt a forrást ki akarja olvasni, annak teljes, azonos verziójú forráselosztásra van szüksége. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Forrás elem@Mit mutat@Mit nem mutat
+Makefile.am.arc4random@Feltételes compatibility források@A futási seed minősége
+arc4random.h@A platform hook választása@A C implementáció részletei
+arc4randomforktest.sh@A fork teszt szándéka@A teszt sikeressége
+Hiányzó C fájlok@A snapshot korlátja@Upstream sebezhetőség
+.TE
+.ps 10
+.vs 12
+.SH
+Libssl, libtls és tanúsítvány-ellenőrzés
+.PP
+A ssl/Makefile.am libssl és libbs objektumokat, valamint libcrypto kapcsolódást ír le. A tls/Makefile.am libtls-t hoz létre, és libcrypto, libssl, illetve compatibility objektumokkal kapcsolja össze. Ez a felépítés azt mutatja, hogy a magas szintű libtls API és az alacsonyabb szintű SSL/Crypto rétegek nem azonos fogalmak.
+.PP
+A tls/Makefile.am TLS_DEFAULT_CA_FILE makrót is definiál platformonként. Ez azt jelenti, hogy az alapértelmezett CA-fájl útvonala build dönthető. Nem következik belőle, hogy a verifikáció minden esetben ugyanazt a házirendet követi. A hosztnév, a lánc, a kulcsfelhasználás és a visszavonás külön API vagy alkalmazási döntések lehetnek.
+.PP
+A ssl/Makefile.am TLS 1.3 forrásnevei között key schedule, record és handshake fájlok is szerepelnek. A nevek alapján a protokoll rétegei elkülönülnek, de a downgrade védelem vagy a kulcsszármaztatás helyességét a hiányzó C kódból nem lehet igazolni. A build fájl tehát a review térképét adja, nem a biztonsági igazolást.
+.PP
+A helyes review kérdés ez: melyik réteg végzi a tanúsítvány aláírás-ellenőrzését, melyik a hosztnév-ellenőrzést, és melyik a házirend kikényszerítését? A válaszhoz tényleges C forrás vagy API dokumentáció kell. A libtls név önmagában nem válaszolja meg. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Réteg@Szerepe a build szerint@Review kérdés
+libcrypto@Kriptográfiai alapszolgáltatások@Mely primitíveket hívják?
+libssl@SSL/TLS protokollréteg@Ki kezeli a handshake állapotot?
+libtls@Magasabb szintű TLS API@Ki kényszeríti a házirendet?
+Compatibility@Platformos pótlások@Melyik fájl ténylegesen fordítódik?
+.TE
+.ps 10
+.vs 12
+.SH
+OpenSSH protokoll és üzemeltetés
+.PP
+Az OpenSSH hosztkulcsa a szerver identitását hitelesíti, a felhasználói kulcs pedig a klienst. A két bizalmi döntés nem helyettesíti egymást. Egy hiteles szerverhez való csatlakozás még nem bizonyítja, hogy a kliens azonosítása erős; egy helyes felhasználói kulcs pedig nem védi meg a hamis szervertől.
+.PP
+A known hosts állomány megakadályozhatja, hogy az első csatlakozáskor egy aktív támadó a saját hosztkulcsát adja ki. A trust on first use korlátos: ha a nyilvántartás üres vagy írható, a védelem gyenge. A StrictHostKeyChecking értékének yes-nek kell lennie éles konfigurációban; a vak elfogadás tiltott.
+.PP
+A privát felhasználói kulcsot nem szabad naplóba, parancssorba vagy verziókezelésbe tenni. Az agent továbbítása kényelmes lehet, de növeli a távoli végpont bizalmi kockázatát. Ha agent forwarding nem szükséges, ki kell kapcsolni. A hosztkulcs rotációja szintén külön esemény, nem rutinszerű kulcscsere.
+.PP
+Az OpenSSH forrásfájljai nem találhatók meg a vendor/ alatt. Ezért a fejezet nem állít konkrét C függvény viselkedéséről semmit. A leírt hosztkulcs, known hosts és agent forwarding kérdések protokoll- és konfigurációs elemzések. Egy éles review-hoz külön, azonos verziójú OpenSSH forrás és dokumentáció kellene. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+OpenSSH elem@Biztonsági cél@Rossz konfiguráció
+Hosztkulcs@A szerver azonosítása@Ismeretlen kulcs vak elfogadása
+Felhasználói kulcs@A kliens azonosítása@Privát kulcs megosztása
+Known hosts@A korábbi hoszt binding@Üres vagy nyilvánosan írható tár
+Agent forwarding@A kulcs használata távolról@Felesleges bizalmi kiterjesztés
+.TE
+.ps 10
+.vs 12
+.SH
+Forrásreview és dependency kontroll
+.PP
+A dependency review során először a verziót, a snapshot eredetét és a módosításokat kell azonosítani. Ezután a build fájlokat, a fejlécet és a tényleges C implementációt kell külön kezelni. A vendored snapshot módosítása nem rejtőzhet el upstream fájlként; a helyi eltéréseket külön dokumentálni kell.
+.PP
+A teszt szkriptek takarítási műveleteket is tartalmazhatnak. Nem szabad vakon futtatni őket, és a laborban sem szabad destruktív parancsot használni. A forrásolvasás önmagában biztonságosabb, mint a futtatás, de a következtetésekhez még mindig primer bizonyíték kell. A hiányzó fájlokat nem szabad pótolni másik verzióból származó kóddal.
+.PP
+A review végén egy állítást pontosan kell jelölni: megfigyelt tény, logikai következtetés vagy nyitott kérdés. Ha a C forrás hiányzik, a nyitott kérdés marad. Ez a fegyelem nem lassítja feleslegesen a munkát; megakadályozza, hogy egy szép fájlnév cooked bizonyítékká váljon. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Review lépés@Dokumentálandó bizonyíték@Elfogadási kritérium
+Verzió@Snapshot azonosító és eltérések@Egyértelmű bázis
+Forrás@C fájl vagy fejléc@Primer bizonyíték
+Build@Makefile vagy CMake kapcsolat@A fordítási terv ismert
+Teszt@Szándék és korlátok@Nem állít sikerességet
+.TE
+.ps 10
+.vs 12
+.SH
+OpenSSH konfigurációs határok
+.PP
+A StrictHostKeyChecking yes beállítás megakadályozza, hogy az SSH kliens egy ismeretlen hosztkulcsot automatikusan elfogadjon. Ez nem pótolja a known hosts állomány védelmét. Ha a fájl üres, sérült vagy más felhasználó által írható, a szigorú ellenőrzés csak elutasít, de nem bizonyítja a szerver identitását.
+.PP
+A hosztkulcs és a kulcsalgoritmusok engedélyezési listája a házirend része. A régi vagy gyenge algoritmusokat nem szabad csak kompatibilitási okból engedélyezni. Ha egy teljesen új hosztkulcs jelenik meg, azt hiteles csatornán keresztül kell ellenőrizni; a TOFU önmagában nem igazolja az új identitást.
+.PP
+A privát kulcs fájljogai legyenek csak a tulajdonos számára elérhetők. A jelszó vagy passphrase ne kerüljön parancssorba vagy naplóba. Az SSH agent kényelmes kulcshasználatot adhat, de a távoli végpont bizalmát is kiterjeszti. A ForwardAgent beállítást ezért csak akkor szabad engedélyezni, ha valóban szükséges és a távoli hoszt megbízható.
+.PP
+A known hosts fájl hash-elt formája nem biztonsági garancia önmagában. A fájl integritása, jogosultsága és verziókezelése fontosabb. A hosztkulcs rotációja esetén a régi bindinget meg kell őrizni az audithoz, de az új kulcsot nem szabad automatikusan elfogadni. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Konfiguráció@Biztonsági hatás@Rossz példa
+Strict host key checking@Ismeretlen kulcs elutasítása@Vak elfogadás
+Known hosts@Előzetes kulcs binding@Üres vagy írható tár
+Privát kulcs jogai@Hozzáférés korlátozása@Privát kulcs nyilvános tárolása
+Agent forwarding@Távoli kulcshasználat korlátozása@Felesleges engedély
+Host key rotáció@Új identitás hitelesítése@Automatikus binding
+.TE
+.ps 10
+.vs 12
+.SH
+LibreSSL API és zeroization nyomai
+.PP
+A LibreSSL OpenSSL kompatibilitási API-ja nem jelenti azt, hogy a két projekt azonos biztonsági viselkedést valósít meg. A snapshot README-je külön kiemeli az incompatibilitásokat és az OpenSSL 3 API hiányát. A fordítási siker sem bizonyítja, hogy a futási paraméterek vagy a tanúsítvány-ellenőrzés helyesek.
+.PP
+A crypto/Makefile.am explicit_bzero hiányára reagálva libcompatnoopt címen -O0 optimalizálási szinttel épít compatibility objektumokat. Ez a build metadata azt mutatja, hogy a nullázás és az optimalizáló kölcsönhatása külön figyelmet kap. A helyi C implementáció hiánya miatt azonban nem állíthatjuk, hogy minden platformon helyesen működik.
+.PP
+Egy API review során a függvény aláírását, a bemeneti pufferek méretét és a hibaállapotot kell ellenőrizni. A fejléc csak a deklarációt adja; a C forrás mutatja meg a tényleges ellenőrzéseket. A konstans idejű műveletet sem szabad a névből következtetni. A side-channel review külön bizonyítékot igényel.
+.PP
+A kulcs nullázásánál a másolatok és a swap is számítanak. A buildben megjelenő explicit_bzero vagy freezero név jó jelzés, de nem bizonyíték a teljes életciklusra. A review-hoz a hívási helyeket és a puffer tulajdonosát is látni kell. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Forrás elem@Mit bizonyít@Mit nem bizonyít
+OpenSSL kompatibilitás@API célok és korlátok@Azonos biztonsági viselkedés
+libcompatnoopt@Zeroization build figyelem@A C kód helyessége
+Függvény fejléc@Paraméterek és visszatérési típus@A belső ellenőrzések
+Side-channel review@Konkrét implementációs bizonyíték@A library név
+.TE
+.ps 10
+.vs 12
+.SH
+Állítások nyilvántartása és negatív review
+.PP
+Minden biztonsági állításhoz legyen állításnyilvántartás: az állítás szövege, a bizonyíték fájl, a megfigyelés dátuma és a korlátok. A státusz lehet megfigyelt tény, logikai következtetés vagy nyitott kérdés. Ha a C forrás hiányzik, az állítás csak a build metadata szintjén maradhat.
+.PP
+A negatív review kérdései a hiányzó ellenőrzésekre koncentrálnak. Mi történik rossz tanúsítványláncnál? Ki kezeli a hosztnév hibáját? Mi történik, ha a véletlenforrás nem érhető el? A kulcs nullázása után maradhat-e másolat a swapben? Ezekre a kérdésekre a build fájl önmagában nem ad választ.
+.PP
+A review eredménye legyen reprodukálható olvasási jegyzőkönyv. A fájl elérési útja, a verzió és a megtalált részlet rögzítendő. A teszt szkripteket nem futtatjuk, ezért a jegyzőkönyv nem tartalmazhat sikeres futtatási állítást. A hiányzó bizonyítékot nyitott feladatként kell jelölni. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Nyilvántartási mező@Miért szükséges@Rossz gyakorlat
+Állítás@A review tárgya@Kitalált bizonyíték
+Forrás elérési útja@A pontos hely azonosítása@Csak library név
+Státusz@A bizonyíték ereje@Tény és sejtés keverése
+Korlát@A következtetés határa@Hiányzó C kód elfedése
+.TE
+.ps 10
+.vs 12
+.SH
+FIPS és modulkontextus
+.PP
+A LibreSSL vagy OpenSSH név nem jelent automatikusan FIPS 140-3 modulhitelesítést. A CMVP listán egy konkrét modul azonosítója, verziója és működési környezete számít. A library forrásának olvasása nem helyettesíti a tanúsítványt, és a tanúsítvány nem helyettesíti a helyes alkalmazási konfigurációt.
+.PP
+Az algoritmus-megfelelés és a modulhitelesítés külön kérdés. Egy OpenSSH vagy LibreSSL buildben használt algoritmus lehet szabványos, de a modul mégsem validált. Ha jóváhagyott algoritmus kell, a konkrét szabványt és a modul státuszát együtt kell ellenőrizni. A FIPS 186-5 aláírási szabvány például nem teszi minden aláírási API-t automatikusan jóváhagyottá.
+.PP
+A dependency frissítés előtt a verziót, a CMVP státuszt és a konfigurációt külön kell review-olni. A frissítés nem véletlenszerű kockázat; a régi verzió ismert hibái is kockázatot jelentenek. A döntést dokumentálni kell, és a kulcsokat csak indokolt esetben kell rotálni. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Ellenőrzés@Mit azonosít@Mit nem bizonyít
+Algoritmus státusz@A szabványos művelet@A modul validációját
+CMVP tanúsítvány@A modul és környezete@Az alkalmazás helyes használatát
+Konfiguráció@Az engedélyezett paraméterek@A forrás teljes biztonságát
+Dependency review@A verzió és változások@A frissítés automatikus biztonságát
+.TE
+.ps 10
+.vs 12
+.SH
+Karbantartás és incidenskezelés
+.PP
+Egy gyanús dependency esetén először le kell állítani az érintett frissítést, és meg kell őrizni a pontos verziót. A snapshot hash-e, a build beállításai és a kulcsazonosítók rögzítendők. A kulcs rotációja vagy visszavonása csak a kárfelmérés után dönthető el; a vak újratelepítés nem megoldás.
+.PP
+A karbantartási jegyzőkönyvnek tartalmaznia kell, ki végzi a review-t, milyen bizonyíték alapján és mely kérdések maradtak nyitva. A távoli hosztokhoz vagy éles kulcsokhoz nem szabad kísérletezni. A laborban kizárólag olvasás és ártalmatlan elemzés megengedett. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Incidens lépés@Kötelező eredmény@Tiltott művelet
+Verzió rögzítése@Ismételhető bázis@Verzió nélküli frissítés
+Kárfelmérés@Érintett kulcsok és adatok@Vak kulcsrotáció
+Review@Független bizonyítékjegyzék@Csak a library név
+Helyreállítás@Dokumentált kulcskezelés@Távoli vagy destruktív kísérlet
+.TE
+.ps 10
+.vs 12
+.SH
+Esettanulmány: ismeretlen SSH hosztkulcs
+.PP
+Egy kliens egy új géphez csatlakozna, de a known hosts állomány nem tartalmazza annak kulcsát. A StrictHostKeyChecking yes miatt a csatlakozásnak el kell utasítania a kapcsolatot. A felhasználó ezután hiteles csatornán lekéri a várható hosztkulcs ujjlenyomatát, összeveti a nyilvántartással, majd csak ezután veszi fel a bindinget.
+.PP
+Ha ugyanez a kliens automatikusan elfogadná az ismeretlen kulcsot, egy aktív támadó a saját kulcsát adhatja ki. A felhasználói privát kulcs használata ebben az esetben nem mentené meg a helyzetet: a kliens a hamis szerverrel hitelesítene. Ezért a hoszt és a felhasználó bizalmi lánca külön tanulmányozandó.
+.PP
+A helyreállításkor a régi known hosts bejegyzést nem szabad törléssel eltüntetni a nyom nélkül. A rotáció időpontját, az új ujjlenyomatot és a hitelesítő személyt rögzíteni kell. Ha a régi kulcs kompromittálódott, a hozzá tartozó munkamenetek és kulcsok külön kárfelmérést igényelnek. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Ellenőrzési lépés@Várt eredmény@Rossz alternatíva
+Ismeretlen kulcs@Elutasítás@Automatikus elfogadás
+Ujjlenyomat egyeztetés@Hiteles binding@Csak a jelszó ismerete
+Napló@Rotáció és időpont@Bizonyíték törlése
+Kárfelmérés@Érintett kulcsok@Vak újra csatlakozás
+.TE
+.ps 10
+.vs 12
+.SH
+Esettanulmány: csonka LibreSSL snapshot
+.PP
+Egy review kérdése az, hogy a TLS 1.3 record réteg hitelesíti-e a teljes handshake transzkriptet. A helyi ssl/Makefile.am tartalmazza a record és handshake forrásneveket, de a C fájlok hiányoznak. A build metadata ezért csak azt igazolja, hogy a teljes projekt ilyen rétegeket tartalmaz.
+.PP
+A helyes jegyzőkönyv ezt írja: a protokoll célja ismert, a konkrét transzkript binding nem ellenőrizhető a snapshotból. A következtetés nem az, hogy a réteg hibás, és nem az, hogy biztonságos. A hiányzó C forrás vagy hiteles dokumentáció beszerzése előtt az állítás nyitott marad.
+.PP
+Ugyanez a módszer alkalmazható a véletlenforrásra és a tanúsítvány verifikációra is. A Makefile feltételes compatibility forrásokat nevezhet meg, de a seed vagy a lánc ellenőrzés részletei nem olvashatók ki. A forráshiány nem sebezhetőségi bizonyíték, viszont a biztonsági igazolás hiánya igen. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Állítás@Primer bizonyíték@Státusz
+Record transzkript binding@Hiányzó C forrás@Nyitott kérdés
+Véletlen seed fallback@Hiányzó compatibility C fájl@Nem bizonyított
+Tanúsítvány lánc ellenőrzés@Hiányzó tls_verify.c@Nem állítható
+Build cél@Makefile.am sorai@Megfigyelt tény
+.TE
+.ps 10
+.vs 12
 .SH
 Biztonsági határok
 .PP
-A forráskód olvasása nem futtatás, de a biztonsági következtetéseket a tényleges kódrészletre alapozzuk. A library telepítése, fordítása vagy éles használata nem kötelező. A snapshot-ek upstream whitespace-hibái érintetlenek maradnak.
+A forráskód olvasása nem futtatás, de a biztonsági következtetéseket a tényleges kódrészletre alapozzuk. A library telepítése, fordítása vagy éles használata nem kötelező. A snapshot-ek upstream whitespace-hibái érintetlenek maradnak. A hiányzó LibreSSL C források és az OpenSSH forrásfa hiánya miatt nem készül kód-review állítás.
 .PP
 :3 Cooked példa: a forrás létezik, de a következtetés nem a fájlnévből jön.
 .SH
 Gyakorlatok
 .TP
 1
-Hol található a secretbox easy wrapper? Megoldás: vendor/libsodium/src/libsodium/crypto_secretbox/crypto_secretbox_easy.c.
+A LibreSSL ssl/Makefile.am fájlja felsorol egy TLS 1.3 record forrást, de a C fájl hiányzik a snapshotból. Mit lehet és mit nem lehet állítani a record rétegről?
+Megoldás: a build metadata azt mutatja, hogy a teljes forráselosztás ilyen fájlt vár. A snapshotból a record réteg implementációja és biztonsága nem állapítható meg. Szükség van a tényleges C forrásra vagy hiteles dokumentációra; a fájlnév önmagában nem bizonyít helyes vagy hibás viselkedést.
 .TP
 2
-Miért nem elég a library neve a biztonsági állításhoz? Megoldás: a tényleges forrást és a használati módot is vizsgálni kell.
-.TP
-3
-Miért nem futtatjuk a library-ket? Megoldás: a feladat a forráskód-elemzés, nem a telepítés vagy build.
+Egy OpenSSH kliens egy ismeretlen hosztkulcsot automatikusan elfogad, és a privát felhasználói kulcsot naplózza. Melyik bizalmi határ sérül, és milyen korrekciók kellenek?
+Megoldás: a hoszt hitelesítése és a privát kulcs védelme is sérül. A known hosts alapú, szigorú hosztkulcs-ellenőrzés és a privát kulcs kizárása a naplóból szükséges. A felhasználói kulcs önmagában nem hitelesíti a szervert; mindkét bizalmi döntést külön kell kezelni.
 .SH
 Összefoglaló
 .PP
-A vendored forráskód a bizonyíték bázisa. A library használata opcionalitás, nem kötelező lépés. :3
+A vendored forráskód a bizonyíték bázisa, de a hiányzó fájlok korlátot jelentenek. A library használata opcionalitás, a pontos forrásolvasás és a bizalmi határok ismerete kötelező. :3
