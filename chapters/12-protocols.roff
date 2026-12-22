@@ -1,0 +1,50 @@
+.\" @section 12-protocols
+.NH
+12. Biztonságos protokollok és protokoll-összeállítás
+.SH
+Cél és előfeltételek
+.PP
+:3 A protokoll nem csak algoritmusok halmaza; a sorrend, a hitelesítés és a visszajátszás-védelem is számít.
+.PP
+Előfeltétel a kulcscsere, a KDF, az AEAD és az aláírás fogalma. A fejezet a TLS 1.3-at, az SSH-t és a hibrid titkosítást tárgyalja.
+.SH
+Fogalmak
+.TP
+TLS 1.3
+A jelenlegi TLS 1.3 specifikáció az RFC 9846; a korábbi RFC 8446 már elavult. A TLS 1.0 és 1.1 az RFC 8996 szerint deprecated.
+.TP
+SSH
+Hitelesített, titkosított távoli hozzáférés; a hosztkulcs és a felhasználói kulcs szerepe különbözik.
+.TP
+Hibrid titkosítás
+Nyilvános kulcsú kulcscserét szimmetrikus titkosítással és KDF-fel kombinál.
+.TP
+Downgrade
+A támadó a biztonságosabb verzió helyett régebbit kényszerít ki.
+.SH
+Munkált példa
+.PP
+Egy hibrid üzenetfolyam: Alice és Bob efemér X25519 kulcsokat cserél, Ed25519 aláírással hitelesíti egymást, HKDF-fel származtatják a munkamenet-kulcsokat, majd ChaCha20-Poly1305-tel titkosítanak. A sorrend számít: először hitelesítés, utána kulcsszármaztatás, végül AEAD.
+.PP
+A TLS 1.3 hasonló elvet követ: a handshake hitelesít és kulcsanyagot állapít meg, a record réteg pedig AEAD-del védi az adatot. Az SSH hosztkulcs-ellenőrzés nélkül a MITM továbbra is cooked.
+.SH
+Biztonsági határok
+.PP
+Ne írjunk házi protokollt. A régi verziók engedélyezése, a hitelesítés kihagyása vagy a kulcsújrafelhasználás mind downgrade- vagy MITM-lehetőség. A Signal double ratchet és a PGP web of trust csak áttekintésként szerepel; nem helyi labor.
+.PP
+:3 btw, a protokoll biztonsága a leggyengébb lépéstől függ.
+.SH
+Gyakorlatok
+.TP
+1
+Miért nem elég a nyilvános kulcscsere hitelesítés nélkül? Megoldás: aktív MITM be tud avatkozni.
+.TP
+2
+Mi a downgrade támadás? Megoldás: a biztonságosabb protokollverzió helyett régebbit kényszerít ki.
+.TP
+3
+Mi a hibrid titkosítás előnye? Megoldás: a nyilvános kulcsú kulcscsere és a gyors szimmetrikus titkosítás kombinációja.
+.SH
+Összefoglaló
+.PP
+A protokoll a teljes lánc: hitelesítés, kulcscsere, KDF, AEAD és frissesség. A lépések sorrendje is biztonsági döntés. :3
