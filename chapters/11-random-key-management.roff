@@ -4,54 +4,339 @@
 .SH
 Cél és előfeltételek
 .PP
-:3 A kulcs akkor jó, ha nem csak véletlennek látszik, hanem valóban az.
+:3 A kulcs akkor jó, ha nem csak véletlennek látszik, hanem valóban az. A szép hexadecimális kimenet önmagában nem bizonyíték; cooked vagy.
 .PP
-Előfeltétel a valószínűség és a determinisztikus generátor fogalma. A fejezet a CSPRNG-t, a kulcs tárolását, rotációt és zeroization-t tárgyalja.
+Előfeltétel a valószínűség, a determinisztikus generátor és a kulcsfogalom alapvető ismerete. A fejezet a CSPRNG-t, az entrópiaforrást, a kulcs életciklusát, a rotációt, a visszavonást és a zeroization-t tárgyalja. A példák elméletiek vagy kitalált tesztadatok; nem generálunk, futtatunk és nem tárolunk valódi kulcsot.
+.PP
+A fejezet célja, hogy lássuk a teljes láncot: megbízható véletlen bemenet, helyes generátor, megfelelő kulcshossz, védett tárolás, korlátozott használat, időbeni csere és biztonságos megsemmisítés. Ha egy láncszem hiányzik, a többi erős algoritmus sem ment fel a felelősség alól. :3
 .SH
 Fogalmak
 .TP
 CSPRNG
-Kriptográfiailag biztonságos véletlen generátor; a kimenetét nem szabad egyszerű PRNG-vel helyettesíteni.
+Kriptográfiailag biztonságos véletlen generátor; a kimenetét nem szabad alap PRNG-vel helyettesíteni.
 .TP
 Entrópiaforrás
-Az operációs rendszer vagy hardver véletlen bemenete; a seed minősége kritikus.
+Az operációs rendszer vagy hardver véletlen bemenete; a seed minősége kritikus, és a bájtosszeg nem azonos az entrópia mértékével.
+.TP
+DRBG
+Determinisztikus véletlen bites generátor. A helyes seed és állapotkezelés nélkül a kimenet kiszámítható vagy ismétlődő lehet.
 .TP
 Kulcskezelés
-Generálás, tárolás, használat, rotáció, visszavonás és megsemmisítés együttese.
+Generálás, tárolás, használat, rotáció, visszavonás és megsemmisítés együttese; nem egyetlen kulcsfájl.
 .TP
 Zeroization
-A kulcsanyag törlése a memóriából; a gyakorlatban a másolatok és a swap is számítanak.
+A kulcsanyag eltávolítása a memóriából biztonságos függvénnyel; a másolatok, a swap és a dump is számítanak.
+.TP
+Kulcsrotáció
+Új kulcspár bevezetése a régi helyett. A régi nyilvános kulcs megőrzése attól függ, hogy szükség van-e régi adatok ellenőrzésére.
+.TP
+Visszavonás
+A régi kulcs bizalmának explicit megszüntetése. Nem ugyanaz, mint a tervezett rotáció vagy a lejárat.
+.TP
+Envelope titkosítás
+Egy adatkulcsot egy kulcstitkosító kulccsal csomagolnak be, így a főkulcs cseréje nem igényel automatikusan az összes adat újratitkosítását.
+.TP
+HSM és KMS
+Hardveres vagy szolgáltatásalapú kulcskezelés. Csökkenthetik a kulcs kiszivárgásának kockázatát, de nem helyettesítik a hozzáférés- és incidenskezelést.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Életciklus@Kötelező döntés@Tipikus hiba
+Generálás@Megbízható CSPRNG és kulcshossz@Időalapú seed
+Tárolás@Hozzáférés és külön kulcs@Nyílt kulcsfájl
+Használat@Cél és verzió szerint@Rossz nonce vagy kulcs
+Rotáció@Új kulcs és régi adatok kezelése@Azonos kulcs újra
+Megsemmisítés@Másolatok és másodlagos tár@Csak látható fájl törlése
+.TE
+.ps 10
+.vs 12
 .SH
 Munkált példa
 .PP
-A következő parancs 32 véletlen bájtot ad hexadecimális formában; a kimenet 64 hex karakter plusz egy újsor:
-.nf
-openssl rand -hex 32 | wc -c
-# várható: 65
-.fi
-A kulcsfájlt korlátozott jogokkal tároljuk:
-.nf
-chmod 600 private-key.pem
-.fi
-A kulcsrotáció és a visszavonás nem ugyanaz: a rotáció új kulcsot ad, a visszavonás a régi bizalmát szünteti meg.
+Tekintsünk egy játékos lineáris generátort: x követő értéke x plusz egy modulo tizenhat. Ha az állapot hét, a sorozat nyolc, kilenc, tíz, tizenegy. A sorozat determinisztikus és előre kiszámítható. Ez nem CSPRNG, és kulcsgenerálásra alkalmatlan. A példa célja nem az, hogy egy bonyolultabb képlet automatikusan biztonságos legyen; épp ellenkezőleg, a kiszámíthatóságot mutatja meg.
+.PP
+Most képzeljünk el egy 32 bájt hosszú véletlen kulcsot. A maximális kulcsteret 2 a 256.odik hatványon adja, de ez nem azt jelenti, hogy az operációs rendszer automatikusan 256 bites entrópiaforrást biztosít minden helyzetben. Ha a bemeneti entitás csak nyolc bites entrópiával rendelkezik, a determinisztikus kiterjesztés nem varázsol belőle új biztonságot. A generátor ezért csak a bemeneti minőség és a helyes állapotkezelés mellett ad megbízható eredményt.
+.PP
+A kulcskezelési példában egy KEK-7 nevű kulcstitkosító kulcs egy DEK-42 adatkulcsot AEAD-del becsomagol. A DEK-42-t használjuk az adatok titkosítására, a becsomagolt változatot és a kulcsazonosítókat tároljuk. Később bevezetjük a KEK-8-at: a DEK-42-t az új KEK-kel is becsomagolhatjuk, így az adatok nem feltétlenül igényelnek újratitkosítást. Ha viszont maga a DEK-42 kompromittálódik, a KEK rotációja önmagában nem oldja meg a már kiszivárgott adatkulcs problémáját.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Lépes@Mit tárolunk@Mit nem szabad
+KEK-7 és DEK-42@Külön kulcsazonosítók@Nyers kulcsérték a naplóban
+Becsomagolt DEK@AEAD-kimenet és verzió@Védetlen kulcsfájl
+Adat titkosítása@Egyedi nonce és kulcsverzió@Nonce újrahasználata
+KEK rotáció@Új becsomagolás@A kompromittált DEK elfedése
+Zeroization@Biztonságos memóriatörlés@Csak a látható fájl törlése
+.TE
+.ps 10
+.vs 12
+.PP
+A példa nem futtat kódot és nem állít elő valódi kulcsot. A lényeg a felelősségi határok megértése: a véletlen generálás csak az életciklus első lépése. A generátor állapota, a kulcs másolatai és a rotációs szabály ugyanolyan fontosak lehetnek, mint az algoritmus neve. :3
+.SH
+Véletlen források és determinisztikus generátorok
+.PP
+A kriptográfiai véletlenhez operációs rendszer vagy jól tervezett kriptográfiai könyvtár absztrakciójára van szükség. Különböző platformokon getrandom, arc4random vagy hasonló interfész jelenhet meg. A hívás eredményét és a hibaállapotot ellenőrizni kell. Ha a véletlen forrás nem érhető el, a biztonságos viselkedés az elutasítás vagy a leállítás, nem egy időbélyegen alapuló fallback.
+.PP
+A PRNG és a CSPRNG között az a különbség, hogy a CSPRNG a kriptográfiai biztonsági követelményeket is kielégíti egy megfelelő seed és állapot mellett. Egy általános determinisztikus generátor lehet gyors és jól tesztelt a statisztikai célokra, de kulcshoz mégsem jó. A véletlennek látszó kimenet nem bizonyítja a belső állapot titkosságát vagy a bemeneti entrópiát.
+.PP
+A seedelés nem egyszeri rituálé. Egy fork után az utódok örökölhetik az ugyanazt az állapotot; újraindulás vagy virtuális gép klónozása szintén ismétlődést okozhat. A platform specifikus újrainitializálást és fork-kezelést kell használni. Ha ilyen mechanizmus nem létezik, a kulcsgenerálást arra az időpontra kell korlátozni, amikor a generátor állapota biztosan független.
+.PP
+A reseed friss entrópia keverése a meglévő állapotba. Nem ugyanaz, mint a generátor újraindítása egy gyenge bemenettel. A reseed hiba esetén a folyamatnak ki kell derülnie a hiba, és nem szabad csendben kevésbé biztonságos módot választania. A health test és a futási napló segíthet, de nem pótolja a forrás hiteles tervezését.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Helyzet@Elvárt viselkedés@Tiltott megoldás
+Első indulás@Hiteles OS-forrás és hibaellenőrzés@Időbélyeg seed
+Fork után@Független állapot vagy újrainitializálás@Örökölt azonos állapot
+Reseed hiba@Elutasítás vagy leállítás@Csendes fallback
+Klónozott VM@Egyedi kulcs és állapot@Azonos privát kulcs
+.TE
+.ps 10
+.vs 12
+.SH
+Entrópia, modulo bias és véletlen kimenet
+.PP
+Az entrópia nem bájtszám. Egy harminckét bájt hosszú tömb maximális entitása 256 bit lehet, de a tényleges biztonság a bemeneti eloszlástól és a generátor tulajdonságaitól függ. A véletlennek látszó kimenet statisztikai tesztje nem bizonyítja a kriptográfiai biztonságot; egy rossz generátor is adhat jó eloszlást.
+.PP
+A modulo művelet torzíthatja az egyenletes eloszlást, ha a véletlen tartomány hossza nem osztható egyenletesen a kívánt értékkészlettel. Ez a modulo bias. A szabványos uniform függvények rejection samplinggel kezelhetik a maradékos esetet. A nyers modulo helyett nem szabad saját maszkot vagy levágást írni, mert a határesetek könnyen hibásak lehetnek.
+.PP
+A determinisztikus véletlen kimenet tesztcélokra hasznos lehet, de nem helyettesíti az élő kulcsgenerálást. Ha egy API reprodukálható seedet fogad el, annak dokumentált és korlátozott célja legyen. Éles kulcsot soha ne állítsunk elő ismert seedből csak azért, mert így kényelmes a teszt. A tesztvektorok nyilvánosak, a valódi kulcsok pedig sosem kerülhetnek a verziókezelésbe. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Művelet@Biztonsági kérdés
+32 véletlen bájt@Maximális 256 bit, nem automatikus entrópia-garancia
+Uniform eloszlás@Elkerüli a modulo bias-t
+Determinisztikus seed@Teszt vagy reprodukálhatóság, nem éles kulcs
+Statisztikai teszt@Nem bizonyít CSPRNG-biztonságot
+.TE
+.ps 10
+.vs 12
+.SH
+Kulcs tárolása és hozzáférés-kezelés
+.PP
+A privát kulcs tárolásánál először a fenyegetési modellt kell meghatározni: ki olvashatja, ki másolhatja, és mi történik kompromittálódáskor. A fájljogok korlátozhatják más felhasználókat, de a root, egy háttérfolyamat vagy egy sérült alkalmazás továbbra is elérheti a kulcsot. A korlátozott jog nem varázslat; csak egy védelmi réteg.
+.PP
+A kulcsot tartalmazó fájl ne legyen ugyanabban a verziókezelési könyvtárban, naplóban vagy általános backupban, mint a kód. A titkos kulcs konténer sem automatikusan biztonságos, ha a jelszó gyenge vagy ugyanazon a helyen tárolják. A jelszó alapú védelemhez megfelelő KDF kell, nem egy gyors hash.
+.PP
+A kulcsazonosító, a verzió és a hozzáférési szabály külön metaadat. A nyilvános kulcs terjeszthető, de eredetét hitelesíteni kell. A privát kulcs csak a szükséges művelethez legyen elérhető, és a művelet naplózása kulcsérték nélkül történjen. A legkisebb privilegimum elve itt különösen fontos.
+.PP
+A HSM és a KMS nem exportálható kulcsokat és szigorúbb hozzáférést adhat. Ugyanakkor a szolgáltatás hibája, a túlságosan széles policy vagy egy rosszul kezelt incidens továbbra is kockázat. A kulcs exportálhatóságáról, a külső hozzáférésről és a helyreállításról együtt kell dönteni. Egy felhőszolgáltatás nem bizonyítja, hogy a kulcs biztonságos; a konfiguráció és a felelősségi modell a döntő. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Tárolási lépés@Védelem@Határ
+Fájljog@Más felhasználók korlátozása@Root és sérült folyamat
+Kulcs konténer@Jelszó vagy más védelem@Gyenge jelszó vagy másolat
+HSM vagy KMS@Nem exportálható kulcs és policy@Szolgáltatási hiba
+Napló@Kulcsazonosító és művelet@Privát kulcsérték
+.TE
+.ps 10
+.vs 12
+.SH
+Rotáció, visszavonás és helyreállítás
+.PP
+A rotáció tervezett vagy incidense alapú lehet. Tervezett cserekor új kulcsot generálunk, átállítjuk a használatot, és meghatározzuk, hogy a régi nyilvános kulcs szükséges-e régi aláírások vagy titkosított adatok kezeléséhez. A régi privát kulcsot csak addig őrizzük meg, amíg ez valóban indokolt.
+.PP
+Kompromittálódás esetén a rotáció önmagában nem elég. Meg kell határozni, meddig terjed a kár, mely adatokat érinti, és szükséges-e visszavonás vagy új bizalmi horgony. A régi kulcs azonosítója és a visszavonás időpontja legyen nyomon követhető. A helyreállítási eljárás ne írja felül a bizonyítékok megőrzését.
+.PP
+A kulcs elvesztése nem ugyanaz, mint a kulcs kiszivárgása. Ha a privát kulcs elveszik, a korábbi nyilvános aláírások matematikailag még ellenőrizhetők lehetnek, de új aláírást nem lehet velük készíteni. Ha a kulcs kiszivárgott, a korábbi titkosított adatok bizalmassága is veszélybe kerülhet attól függően, hogy hol és hogyan használták.
+.PP
+A backup és a helyreállítás külön szabályt igényel. Egy kulcsmásolat a backupban ugyanolyan kockázatú lehet, mint az eredeti. A helyreállítási kulcs más védelmi zónában legyen, és a thử nghiệm ne valódi kulccsal történjen. A dokumentációnak rögzítenie kell, ki jogosult a visszaállításra és hogyan ellenőrzi a kulcsazonosítót. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Esemény@Első teendő@Mit nem szabad
+Tervezett rotáció@Új kulcs és régi adatok kezelése@A régi kulcs azonnali törlése mindenhol
+Kiszivárgás@Kárfelmérés és visszavonás@Csak a kulcsfájl cseréje
+Elveszett kulcs@Helyreállítási eljárás@Korábbi aláírások hamisnak jelölése automatikusan
+Backup@Külön védett kulcsmásolat@Ugyanaz a nyílt kulcs mindenhol
+.TE
+.ps 10
+.vs 12
+.SH
+Zeroization és memóriakezelés
+.PP
+A zeroization a kulcsanyag biztonságos eltávolítása a memóriából. A normál törlési műveletet az optimalizáló figyelmen kívül hagyhatja, ha később nem használják az értéket. Ezért auditált explicit törlési függvény kell, nem egy véletlen memset hívás. A függvény helyes mérettel és a megfelelő pufferen fusson.
+.PP
+A memóriában lévő másolatok külön problémát jelentenek. A kulcs bekerülhet verembe, heap pufferekbe, kódolási állapotba vagy ideiglenes objektumba. A zeroization csak azokat a területeket érheti el, amelyeket valóban megtalál és töröl. A swap, a core dump és a virtuális gép snapshot szintén kulcsforrást jelenthet.
+.PP
+A munkamenet végén a privát efemér kulcsokat és a származtatott kulcsokat a specifikáció szerint törölni kell. A naplóban csak kulcsazonosító maradhat. Ha a törlés nem garantálható, azt a fenyegetési modellben kell jelölni. A hardveres védelem csökkentheti a kockázatot, de nem teszi lehetetlenné a másodlagos másolatokat. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Kulcsmásolat@Hol maradhat@Mit kell tenni
+Verem vagy heap@Ideiglenes puffer@Auditált zeroization
+Swap vagy dump@Operációs rendszer@Korlátozni és vizsgálni
+Backup@Külön tároló@Kulcs védelem és hozzáférés
+Napló@Alkalmazási állapot@Soha ne tároljon kulcsértéket
+.TE
+.ps 10
+.vs 12
+.SH
+Implementáció és FIPS kontextus
+.PP
+A NIST SP 800-90A Rev. 1 a determinisztikus véletlen bites generátorok szabványos keretét adja. A NIST SP 800-57 Part 1 Rev. 5 a kulcskezelés ajánlásait tartalmazza. Ezek nem azt jelentik, hogy minden operációs rendszeri véletlenforrás automatikusan azonosítva és jóváhagyva van. A konkrét implementációt és a környezetet külön kell értékelni.
+.PP
+A FIPS 140-3 a kriptográfiai modul biztonsági követelményeit kezeli. Egy validált modul nem mentesíti az alkalmazást a helyes seedelés, kulcstárolás és rotáció alól. A zeroization követelménye modulszinten is vizsgálandó, de a memóriaból való eltávolítás nem azonos a fizikai adathordozó biztonságos törlésével.
+.PP
+Egy review során ellenőrizni kell a véletlenforrás hibaállapotát, a fork-kezelést, a kulcs hosszát, a tárolást, a rotációs szabályt és a zeroization-t. A negatív tesztek között szerepeljen sikertelen véletlenforrás, klónozott állapot, ismétlődő nonce, ismeretlen kulcsverzió és túlélő kulcsmásolat. A tesztek soha ne használjanak valódi kulcsot. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Review kérdés@Elvárt bizonyíték
+Véletlenforrás@OS-interfész és hibaállapot
+Fork és klón@Egyedi generátorállapot
+Kulcs tárolása@Korlátozott hozzáférés és verzió
+Rotáció@Dokumentált életciklus és régi adatok
+Zeroization@Auditált törlés és másolatkezelés
+.TE
+.ps 10
+.vs 12
+.SH
+Kulcsszármaztatás és véletlen különbsége
+.PP
+A véletlen kulcsgenerálás és a kulcsszármaztatás nem ugyanaz. A CSPRNG új, titkos véletlen anyagot ad; a KDF egy meglévő bemenetből származtat kulcsokat egy meghatározott kontextusban. A HKDF magas entrópiájú bemeneti kulcsanyagból expandálhat további kulcsokat, de nem alakít át egy emberi jelszót magas entrópiájú kulccsá. Jelszóhoz Argon2id vagy más megfelelő, memóriát vagy számítást igénylő KDF kell.
+.PP
+A származtatásnál az info és a salt szerepe különböző. A salt nem feltétlenül titok; a kulcscélt és a protokollt azonosító info megakadályozza, hogy ugyanabból az alapanyagból véletlenszerűen felcserélhető kulcsok keletkezzenek. Ha két alkalmazás ugyanazt az IKM-et és ugyanazt a kontextust használja, ugyanazt a kulcsot kaphatja. Ezért a doménszétválasztás kötelező.
+.PP
+Egy reprodukálható seedből származtatott kulcs determinisztikus lesz. Tesztben ez hasznos lehet a véletlen hibák elkülönítésére, de éles kulcs esetén a reprodukálhatóság épp a kockázat. A seedet nem szabad nyilvános tesztvektorral vagy forráskóddal együtt tárolni. A kulcsszármaztatás sem pótolja a privát kulcs védelmét és a zeroization-t.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Művelet@Bemenet@Mit nem szabad hinni
+CSPRNG@Friss véletlen állapot@A kimenet önmagában bizonyíték
+HKDF@Magas entrópiájú IKM@Jelszó automatikus erősítése
+Jelszó-KDF@Jelszó és só@Gyors hash helyettesítése
+Kulcs eredete@Generálás vagy származtatás@A kontextus azonosítása
+.TE
+.ps 10
+.vs 12
+.SH
+Nonce és számláló állapot kezelése
+.PP
+A kulcs véletlenszerűsége nem mentesít a nonce egyediségének ellenőrzése alól. Ugyanazon kulcs alatt egy nonce újrahasználata AEAD esetén katasztrofális lehet; a titkosított adatok kapcsolatai és a hitelesítő biztonsága sérülhet. A nonce nem feltétlenül titok, de az állapota kritikus. A véletlen nonce kolízióval járhat, ezért nagyságrendet, kulcshasználatot és kockázatot együtt kell értékelni.
+.PP
+Sok rendszer inkább számlálót használ. A számlálónak tartósnak, atomikusan frissítettnek és rendszeren belül egyedinek kell lennie. Ha a folyamat összeomlik, a számláló visszaállhat egy korábbi állapotba; ilyenkor a korábbi nonce újrahasználódhat. A támadás nem feltételezi, hogy a felhasználó szándékosan újraindítja a rendszert: egy egyszerű crash is elég lehet.
+.PP
+A megoldás a platform specifikus, hitelesített állapotkezelés vagy a kulcs gyakori cseréje a kockázat szerint. A kulcsrotáció után egy új kulcs alatt új nonce-tér kezdődhet, de a régi kulcshoz tartozó állapotot nem szabad felülírni. A nonce-t a titkosított fájlba vagy üzenetbe rögzíteni kell a visszafejtéshez, de ez önmagában nem bizonyítja az egyediséget.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Állapot@Kötelező tulajdonság@Hiba esetén
+Véletlen nonce@Kolízió kockázatának kezelése@Vak újraindítás
+Számláló@Tartós és atomikus frissítés@Visszaállt állapot
+Kulcsverzió@A nonce-tér azonosítása@Rossz kulcs és nonce keverése
+Korábbi állapot felülírása@Tiltott művelet@A korábbi védelem elvesztése
+.TE
+.ps 10
+.vs 12
+.SH
+Kulcsnyilvántartás és rotációs házirend
+.PP
+Minden kulcshoz legyen nyilvántartás a kulcsazonosítóról, tulajdonosról, algoritmusról, létrehozás dátumáról, engedélyezett használatról, lejáratról és visszavonásról. A nyilvántartás ne tartalmazzon privát kulcsértéket. Ha egy kulcs verziója nem azonosítható, egy incidens során nem tudjuk, mely adatokat érinti a csere.
+.PP
+A rotációs házirendnek meg kell határoznia a tervezett és az incidense alapú cserét. A rendszeres időintervallum önmagában nem biztonsági garancia; a kockázat, az adat élettartama és a kulcs használati mintája is számít. Egy gyorsan kompromittálódó kulcsot azonnal cserélni kell, nem a következő negyedévben.
+.PP
+A felelősök szétválasztása csökkenti a visszaélés kockázatát. Aki a kulcsot használja, ne rendelkezzen automatikusan a teljes életciklus felülírásának jogával. A helyreállításhoz több jóváhagyás és független napló kellhet. Ezek az eljárások lassíthatják a munkát, de éppen ez a cél: egyetlen hibás belépés ne eredményezzen azonnal új éles kulcsot. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Nyilvántartási mező@Miért szükséges
+Kulcsazonosító és verzió@A pontos kulcspár azonosítása
+Tulajdonos és használat@A felelősség és engedély
+Létrehozás és lejárat@Az életciklus ellenőrzése
+Tároló és backup@A másolatok kezelése
+Visszavonás@A bizalom megszüntetése
+.TE
+.ps 10
+.vs 12
+.SH
+Adathordozó és kulcsmegsemmisítés
+.PP
+Egy fájl törlése nem garantálja, hogy a kulcsanyag nem marad meg SSD-n, backupban vagy snapshotban. A wear leveling és a másolatok miatt a látható fájl eltűnése nem bizonyíték a fizikai törlésre. Érzékeny kulcsnál a teljes tárolási láncot kell kezelni, nem csak a fájlrendszeri parancsot.
+.PP
+A crypto-shredding akkor működhet, ha az adatokat egy főkulccsal védett adatkulcsok titkosítják, és a főkulcs véglegesen megsemmisíthető. Ha a főkulcs másolatai vagy a védetlen adatkulcsok megmaradnak, az adat továbbra is helyreállítható lehet. A megsemmisítéshez ezért másolat-inventárium és igazolható eljárás kell, nem csak egy törlési gomb.
+.PP
+A hardveres kulcsmegsemmisítés külön dokumentációt igényelhet. A HSM vagy KMS törlési művelete nem változtatja meg automatikusan a távoli backupokat. A helyreállítási kulcsot külön kell kezelni, a próbát pedig ne éles adatokkal vagy valódi kulccsal végezzük. A biztonságos megsemmisítés része a bizonyítékok és a kulcsazonosítók megőrzése is. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Tároló@Miért kockázatos@Kötelező kezelés
+SSD és wear leveling@A törölt blokk másolata maradhat@Teljes tárolási lánc
+Backup és snapshot@A kulcs tovább élhet@Külön hozzáférés és életciklus
+Crypto-shredding@A főkulcs kulcsszerepe@Másolatok és védetlen DEK kezelése
+HSM törlés@A hardveres állapot megszűnik@Távoli másolatok külön vizsgálata
+.TE
+.ps 10
+.vs 12
+.SH
+Incidenskezelés és review ellenőrzőlista
+.PP
+Egy véletlen- vagy kulcsprobléma esetén először le kell állítani a gyanús kulcs további használatát, ha ez biztonságosan megtehető. Ezután meg kell határozni a kulcsazonosítót, az érintett adatokat és a másolatok helyét. A logokat és a kulcsverziókat meg kell őrizni; a nyomozás nem azt jelenti, hogy minden bizonyítékot törölni kell.
+.PP
+A helyreállítás sorrendje a kulcs eredetétől függ. Ha a seed vagy a generátorállapot gyanús, új, hiteles forrásból kell kulcsot generálni. Ha csak a tárolás sérült, a meglévő kulcs biztonságos másolata és hozzáférése lehet a kérdés. Ha a kulcs kiszivárgott, a rotáció mellett visszavonás és kárfelmérés is szükséges lehet.
+.PP
+A review ellenőrzőlista több kérdést tartalmaz, mint a kulcs mérete. Meg kell nézni, hogy a véletlenforrás hibája zártan kezelődik-e, hogy fork vagy klón után nem ismétlődik-e az állapot, és hogy a nonce számlálója crash után sem ugrik-e vissza. A kulcs tárolását, a backupokat és a zeroization-t külön kell review-olni.
+.PP
+A rendelkezésre állás és a biztonság néha szemben áll. Ha a CSPRNG nem érhető el, egy gyenge fallback használata nem növeli az elérhetőséget biztonságos módon; inkább várakozást vagy leállítást kell választani. A biztonsági hiba elutasítása lehet ideiglenesen kevésbé kényelmes, de cooked fallbacknél sokkal jobb. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Review terület@Elvárt bizonyíték@Hiba esetén
+Véletlenforrás@Hiteles interfész és hibaállapot@Gyenge fallback
+Generátorállapot@Fork és klón ellenőrzés@Ismétlődő seed
+Kulcs nyilvántartás@Kulcsazonosító és verzió@Ismeretlen tárgy
+Rotáció@Életciklus és régi adatok@Vak újrahasználat
+Memória és backup@Zeroization és másolatlista@Kulcs tovább él
+.TE
+.ps 10
+.vs 12
 .SH
 Biztonsági határok
 .PP
-A gyenge seed, a naplózott kulcs vagy a másolatban maradt kulcs cooked. A HSM és a KMS extra védelmet adhat, de nem helyettesíti a hozzáférés-kezelést. A zeroization nem garantálja, hogy minden másolat eltűnik.
+A gyenge seed, a naplózott kulcs, a klónozott generátorállapot és a másolatban maradt kulcs cooked. A HSM és a KMS extra védelmet adhat, de nem helyettesíti a hozzáférés-kezelést. A zeroization nem garantálja, hogy minden másolat eltűnik. A statisztikai véletlenteszt nem bizonyít kriptográfiai biztonságot.
 .PP
-:3 btw, a jelszó soha ne kerüljön parancssorba vagy commitba.
+A fejezet nem futtat véletlen- vagy kulcsgeneráló parancsot. Nem tartalmaz valódi privát kulcsot, jelszót, tanúsítványt vagy távoli hosztot. A leírt eljárásokat nem szabad éles kulcsokra másolni anélkül, hogy a konkrét operációs rendszer, library és házirend külön review-on menne keresztül.
+.PP
+:3 btw, a jelszó soha ne kerüljön parancssorba vagy commitba. A kulcs életciklusa nem ér véget a generálásnál.
 .SH
 Gyakorlatok
 .TP
 1
-Mi a különbség a PRNG és a CSPRNG között? Megoldás: a CSPRNG kriptográfiai biztonsági követelményeket is teljesít.
+Egy alkalmazás harminckét bájt hosszú, statisztikailag egyenletes kimenetet kap egy egyszerű determinisztikus generátortól, és ebből állít elő kulcsot. Mi a hiba, és milyen bizonyíték kellene a generáláshoz?
+Megoldás: a kimenet egyenletessége nem bizonyít CSPRNG-biztonságot, és a determinisztikus állapot kiszámítható lehet. Hiteles operációs rendszeri vagy auditált CSPRNG-interfész, megfelelő seed, fork- és hibaállapot-kezelés szükséges. A kulcshossz és a tárolás csak ezután értékelhető; a statisztikai teszt önmagában nem elfogadható bizonyíték.
 .TP
 2
-Miért kell korlátozni a kulcsfájl jogait? Megoldás: hogy más felhasználó vagy folyamat ne olvashassa.
-.TP
-3
-Mikor kell kulcsot rotálni? Megoldás: kompromittálódás, lejárat, szabályzat vagy rendszeres időintervallum szerint.
+Egy adatkulcs kompromittálódik, bár a kulcstitkosító kulcs sértetlen. Elég-e a kulcstitkosító kulcs rotációja? Hogyan kellene kezelni az adatokat?
+Megoldás: nem. A kompromittált adatkulccsal korábbi vagy jövőbeli adatokat is érinteni lehet, ezért kárfelmérés és szükség esetén új adatkulcs, illetve az adatok újratitkosítása kell. A KEK rotációja csak akkor segít, ha a kompromittált adatkulcsot nem használják tovább. A régi kulcs verzióját és a visszavonást külön kell naplózni.
 .SH
 Összefoglaló
 .PP
-A véletlen és a kulcskezelés a komplett lánc. A generálás csak az első lépés. :3
+A véletlen és a kulcskezelés egy teljes lánc. A generálás csak az első lépés; a tárolás, a használat, a rotáció és a zeroization együtt dönti el a biztonságot. :3
