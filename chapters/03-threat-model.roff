@@ -1,0 +1,63 @@
+.\" @section 03-threat-model
+.NH
+3. Fenyegetési modell és biztonsági célok
+.SH
+Cél és előfeltételek
+.PP
+:3 A kriptográfia nem varázs, hanem döntések sorozata egy ellenséges világban. Először azt kell tudni, ki mit akar elérni.
+.PP
+Előfeltétel: alapvető hálózati és rendszerfogalmak. A fejezet nem algoritmus, hanem a későbbi döntések térképe.
+.SH
+Fogalmak
+.TP
+Bizalmasság
+Csak a jogosultak olvashatják az adatot.
+.TP
+Sértetlenség
+Az adat észrevétlen módosítása nem marad észrevétlen.
+.TP
+Elérhetőség
+A jogosult hozzáférés nem akadályozható indokolatlanul.
+.TP
+Hitelesítés
+A felek valódi identitása igazolható; a nyilvános kulcs önmagában még nem identitás.
+.TP
+Fenyegetés és kockázat
+A fenyegetés egy lehetséges esemény; a kockázat a valószínűség és a hatás kombinációja.
+.SH
+Munkált példa
+.PP
+Képzeljük el Alice-t és Bobot, akik nyilvános csatornán kulcsot cserélnek. Eve aktívan beavatkozik: Alice-nek Bob kulcsát adja, Bobnak Alice kulcsát adja. Ha nincs hitelesítés, a felek azt hiszik, hogy egymással beszélnek, miközben Eve mindkét oldalt olvashatja és módosíthatja.
+.PP
+A megoldás nem egyszerűen „erősebb titkosítás”: efemér kulcsokkal létrehozott közös titok, hitelesített nyilvános kulcsok és aláírás szükséges. A protokoll ezután már nem csak titkosít, hanem azonosít is.
+.TS
+tab(@);
+allbox;
+l l
+l l.
+Támadás@Alapvető védelem
+Lehallgatás@Titkosítás
+Módosítás@Integritás vagy MAC
+Személyazonosság-hamisítás@Hitelesítés és aláírás
+Visszajátszás@Frissesség és protokoll-állapot
+Downgrade@Biztonságos verziótárgyalás
+.TE
+.SH
+Biztonsági határok
+.PP
+A titkosítás önmagában nem old meg minden problémát. A kulcskezelés, a végpontok biztonsága és a protokoll helyes összeállítása is a modell része. :3 Feral hiba: a „mi van, ha” kérdést kihagyni.
+.SH
+Gyakorlatok
+.TP
+1
+Mi a különbség a lehallgatás és a módosítás között? Megoldás: az első bizalmasságot, a második sértetlenséget célozza.
+.TP
+2
+Miért nem elég egy nyilvános kulcs közzététele? Megoldás: anélkül, hogy hitelesítjük a kulcs tulajdonosát, MITM tud kulcsot cserélni.
+.TP
+3
+Melyik védelem szükséges visszajátszás ellen? Megoldás: frissesség, például nonce, számláló vagy protokoll-állapot.
+.SH
+Összefoglaló
+.PP
+A jó modell kijelöli a bizalmi határokat és a célt. A kriptográfia ezután tudja, mit védjen. :3
