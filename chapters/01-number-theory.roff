@@ -4,53 +4,242 @@
 .SH
 Cél és előfeltételek
 .PP
-:3 Kezdjük ott, ahol a kulcsok is laknak: bitek, bájtok és véges számok. A fejezet a magyar érettségi 5-ös szintről indul, de a moduláris inverz már komolyabb eszköz.
+:3 Kezdjük ott, ahol a kulcsok is laknak: bitek, bájtok és véges számok. A fejezet a magyar érettségi 5-ös szintről indul, de a moduláris inverz már komolyabb eszköz. Nem azt akarjuk, hogy egy képletet mechanikusan behelyettesítsünk, hanem hogy lássuk, miért működik egy lépés, és mikor érvénytelen az eredmény.
 .PP
-Előfeltétel: egész számok, osztás maradékkal, alapvető szorzás és hatványozás. A későbbi RSA-, DH- és ECC-fejezetek erre épülnek.
+Előfeltétel: egész számok, osztás maradékkal, alapvető szorzás és hatványozás. A későbbi RSA-, Diffie–Hellman- és elliptikus görbe fejezetek erre épülnek. A példák kis számokkal készülnek, hogy a maradékos számolás kézzel is követhető legyen; ezek nem éles kulcsméretek és nem paraméterajánlások.
+.PP
+A fejezet célja három gyakorlati képesség megszerzése. Először ki kell tudni számolni két egész legnagyobb közös osztóját az Euklidészi algoritmussal. Másodszor meg kell tudni határozni, létezik-e egy elem moduláris inverze, és ha igen, ki kell számolni. Harmadszor egyszerű moduláris hatványokat és maradékos egyenleteket kell ellenőrizni. Ezek a későbbi fejezetek nyersanyagai, nem önálló biztonsági megoldások.
 .SH
 Fogalmak
 .TP
 Bit és bájt
-Egy bit két állapotú; nyolc bit egy bájt. A kulcsméretet bitekben, a fájlméretet gyakran bájtokban adjuk meg.
+Egy bit két állapotú; nyolc bit egy bájt. A kulcsméretet gyakran bitekben, a fájlméretet bájtokban adjuk meg. A bájt belső kódolása és a számérték nem ugyanaz a fogalom: a számelmélet a bájtsorozatokhoz számértékeket rendelhet, de a kódolást külön kell megadni.
+.TP
+Osztás maradékkal
+A és b egész számokra, b nem nulla esetén létezik q és r olyan, hogy a = b*q + r és 0 <= r < |b|. A maradék r az a mod b érték. Negatív bemeneteknél a nyelv vagy a képlet maradék-konvencióját explicit módon kell rögzíteni.
 .TP
 Kongruencia
-Az a és b kongruens mod n, ha a és b ugyanazt a maradékot adják n osztásával.
+Az a és b kongruens mod n, ha n osztja a különbségüket: a - b = n*k valamely egész k-ra. Jelölésben a = b mod n. Ez nem azt jelenti, hogy a és b egyenlő, hanem hogy ugyanazt a maradékot adják n osztásával.
 .TP
-Moduláris inverz
-Az a moduláris inverze mod n az a olyan x, amelyre a*x kongruens 1-gyel mod n. Csak akkor létezik, ha a és n relatív prím.
+Relatív prím
+Két egész szám relatív prím, ha legnagyobb közös osztójuk 1. A gcd(a,b) = 1 feltétel nem azt jelenti, hogy mindkét szám prím; például 8 és 15 relatív prímek, bár egyik sem prím.
+.TP
+Legnagyobb közös osztó
+A gcd(a,b) az a és b közös osztóinak legnagyobb pozitív eleme. A gcd(a,0) = |a|, és a gcd(0,0) a gyakorlati algoritmusokban nem értelmezhető. Az Euklidészi algoritmus ezt az értéket gyorsan megadja.
 .TP
 Euklidészi algoritmus
-A legnagyobb közös osztó meghatározásának gyors, ismétlődő osztásos módszere; a kiterjesztett változat moduláris inverzt is ad.
+A legnagyobb közös osztó meghatározásának ismétlődő osztásos módszere. Ha a = b*q + r, akkor gcd(a,b) = gcd(b,r). A maradékok csökkennek, így az eljárás véges sok lépésben megáll.
+.TP
+Kiterjesztett Euklidészi algoritmus
+Nem csak a gcd-t adja meg, hanem olyan x és y egész együtthatókat is keres, amelyekre x*a + y*b = gcd(a,b). Ha a gcd 1, akkor x*a = 1 mod b, tehát x a moduláris inverz egy reprezentánsa.
+.TP
+Moduláris inverz
+Az a moduláris inverze mod n az a olyan x, amelyre a*x = 1 mod n. Csak akkor létezik, ha gcd(a,n) = 1. Az inverz osztást nem végez: a szorzás és a maradékos egyenlet felel meg a „osztásnak” a moduláris világnak.
+.TP
+Moduláris hatványozás
+Az a^k mod n értékét ismételt négyzetemeléssel és részletmaradékokkal számoljuk. A részletekben mindig vesszük a maradékot, mert (a*b) mod n = ((a mod n)*(b mod n)) mod n. Ez nem korlátozza a valódi kulcsméretet, csak a számolás módját írja le.
+.TP
+Fermat kis tétele
+Ha p prím és gcd(a,p) = 1, akkor a^(p-1) = 1 mod p. A tétel a kis prímek és a későbbi véges testek alapja, de nem ad automatikusan biztonságos paramétert.
+.TP
+Kínai maradéktétel
+Páronként relatív prím modulok esetén egyidejű kongruenciarendszer egyértelmű megoldást ad a modulok szorzatának megfelelő modulusra. A későbbi fejezetekben ez a több moduláris reprezentáció összekapcsolásának alapja lehet.
+.SH
+Az Euklidészi algoritmus részletei
+.PP
+A gcd kiszámolásához nem kell prímfaktorizálni a számokat. Vegyük a 252 és 105 esetét. Először 252 = 2*105 + 42, ezért gcd(252,105) = gcd(105,42). Ezután 105 = 2*42 + 21, így gcd(105,42) = gcd(42,21). Végül 42 = 2*21 + 0, ezért a legnagyobb közös osztó 21. A maradékok sorrendje: 42, 21, 0; a nulla megállítja az algoritmust.
+.PP
+A kiterjesztett változat visszahelyettesít. A 21 = 105 - 2*42 egyenletből kezdjük. Mivel 42 = 252 - 2*105, behelyettesítünk: 21 = 105 - 2*(252 - 2*105) = 5*105 - 2*252. Tehát x = -2 és y = 5 a 252 és 105 együtthatói, mert -2*252 + 5*105 = -504 + 525 = 21. Ha a gcd 1 lenne, az együttható közvetlenül inverzt adna; itt a 21 maradék miatt csak a gcd egyenletét kaptuk.
+.PP
+Egy másik példa a 17 és 11 eset: 17 = 1*11 + 6, 11 = 1*6 + 5, 6 = 1*5 + 1, végül 5 = 5*1 + 0. A gcd 1. Visszahelyettesítve 1 = 6 - 5 = 6 - (11 - 6) = 2*6 - 11 = 2*(17 - 11) - 11 = 2*17 - 3*11. Ezért 2*17 = 1 mod 11, vagyis a 17 moduláris inverze mod 11 a 2 reprezentáns. Ugyanez a 6-ról is látszik: 6*2 = 12 = 1 mod 11.
+.PP
+Az algoritmus pseudokódja csak a lépéseket mutatja, nem egy kriptográfiai könyvtár hívása:
+.nf
+gcd(a,b):
+    amíg b != 0:
+        r = a mod b
+        a = b
+        b = r
+    vissza a
+.fi
+.PP
+A kiterjesztett változat két régi párt tart nyilván: egyik a régi gcd együtthatóit, a másik az új maradék együtthatóit frissíti. A lényeg nem a kód, hanem az invariant: minden lépésben a tárolt együtthatók ugyanazt a lineáris kombinációt adják, mint a megfelelő maradék. Ha egy implementáció ezt az invariant használja, a visszahelyettesítés nem okoz meglepetést.
 .SH
 Munkált példa
 .PP
-A 3 és 17 szorzata 51. Mivel 51 = 3*16 + 3, ezért 51 mod 16 = 3. A moduláris aritmetika nem nagy számok varázslata, hanem maradékos számolás.
+Először számoljuk ki a 3 és 17 szorzatának maradékát 16-tal. A 3*17 = 51, és 51 = 3*16 + 3, ezért 51 mod 16 = 3. Ugyanezt rövidebben is megtehetjük: 17 mod 16 = 1, tehát 3*17 mod 16 = 3*1 mod 16 = 3. A moduláris aritmetika nem nagy számok varázslata, hanem maradékos számolás.
 .PP
-A 3 moduláris inverze mod 11 azért 4, mert 3*4 = 12, és 12 mod 11 = 1. Ezt így ellenőrizhetjük Pythonnal:
+Most határozzuk meg a 3 moduláris inverzét 11-gyel. Próbáljuk a 4-et: 3*4 = 12, és 12 = 1*11 + 1, tehát 3*4 = 1 mod 11. A válasz 4. Ellenőrzésként a kiterjesztett Euklidészi algoritmus: 11 = 3*3 + 2, 3 = 1*2 + 1, ezért 1 = 3 - 2 = 3 - (11 - 3*3) = 4*3 - 11. A 4*3 együttható adja az inverzt.
+.PP
+A 5 moduláris inverze mod 11 szintén kiszámolható. A 5*9 = 45, és 45 = 4*11 + 1, így az inverz 9. Ha a gcd(5,11) nem lenne 1, nem létezne inverz. Ezért az inverz keresése mindig a gcd ellenőrzésével kezdődik, nem véletlen próbálgatással.
+.PP
+A moduláris hatványozáshoz vegyük az 5^3 mod 13 esetet. Először 5^2 = 25 = 12 mod 13. Ezután 5^3 = 5^2*5 = 12*5 = 60 = 8 mod 13, mert 60 = 4*13 + 8. A részmaradékok miatt a köztes számok kicsik maradhatnak. Ugyanez a módszer skálázható nagyobb kitevőkre: négyzetre emelünk, szorzunk, majd maradékot veszünk.
+.PP
+Fermat kis tétele szerint 2^10 mod 11 = 1, mert 11 prím és gcd(2,11) = 1. A 2^10 = 1024, és 1024 = 93*11 + 1, tehát a maradék valóban 1. A tétel nem azt mondja, hogy minden kitevő egy; csak a p-1 kitevőre ad garanciát a prím modulus és a relatív prím feltétel mellett.
+.PP
+A kínai maradéktétel kis példája: keressünk olyan x-et, amelyre x = 2 mod 3, x = 3 mod 5 és x = 2 mod 7. A 23 megfelel: 23 = 7*3 + 2, 23 = 4*5 + 3 és 23 = 3*7 + 2. A modulok szorzata 105, ezért a megoldás modulus 105 szerint egyértelmű. A tétel nem azt állítja, hogy a három egyenlet bármely kombinációja megoldható páronként nem relatív prím modulokkal.
+.SH
+A számelmélet szerepe a kriptográfiában
+.PP
+A RSA-modulus két nagy prím szorzata és a moduláris inverz a nyilvános kulcsú számolás egyik alapja. A Diffie–Hellman a diszkrét logaritmus nehézségére épül véges csoportokban; a moduláris aritmetika itt csak a nyelv. Az elliptikus görbék véges testeken élnek, ahol a csoportműveletek és a pontszorzás szintén moduláris számolásra támaszkodik. A konkrét algoritmusok biztonsága nem a kis példákban látható könnyű számolástól függ, hanem a paraméterek méretétől és a támadói modelltől.
+.PP
+A prímszám önmagában nem garancia. Egy prím modulus még lehet túl kicsi, és egy relatív prím pár még nem ad biztonságos rendszert. A valódi kulcsokhoz nagy számok, jó véletlen forrás, hiteles paraméterek és karbantartott implementáció kell. A moduláris inverz létezése azt mondja meg, hogy egy algebrailag invertálható elemünk van, nem azt, hogy a rendszer nem törhető.
+.PP
+A FIPS-szabványok a későbbi fejezetekben konkrét algoritmusokat és modulokat írnak le. A számelmélet itt csak az alap: a szabvány vagy egy library neve nem változtatja meg a gcd vagy az inverz definícióját. Egy FIPS-kompatibilis környezetben is ellenőrizni kell, hogy a paraméterek és a kulcskezelés megfelel-e a célkitűzésnek. :3 btw, a képlet lehet hibátlan, a rendszer mégis cooked állapotban lehet.
+.SH
+A maradékos osztás és a reprezentánsok
+.PP
+A maradékos osztás definíciója nem csak egy képlet: azt is megmondja, melyik szám a maradék. A legkisebb nemnegatív reprezentáns esetén a maradék 0 és |b| - 1 közé esik. Ezért -7 mod 13 = 6, mert -7 = -1*13 + 6. Ugyanígy -1 mod 5 = 4, mert -1 = -1*5 + 4. A kongruencia viszont nem igényli, hogy a két szám ugyanazt a kiválasztott reprezentánst használja; elég, ha a különbségük osztható a moduluszal.
+.PP
+A negatív példák azt mutatják, miért kell a konvenciót rögzíteni. Ha egy program a maradékot a -7 és 6 közötti tartományban adja meg, akkor ugyanaz az osztály két különböző reprezentánssal jelenhet meg: -7 vagy 6. A legkisebb nemnegatív reprezentáns a 6. A kódolásnál azonban a fix reprezentáns szükséges a összehasonlításhoz és a tároláshoz. A modulus 13 esetén a 6 és a -7 nem két különböző eredmény, hanem ugyanaz az osztály két neve.
+.TS
+tab(@), allbox;
+l l l.
+Kifejezés@Legkisebb nemnegatív maradék@Ellenőrzés
+-7 mod 13@6@-7 = -1*13 + 6
+-1 mod 5@4@-1 = -1*5 + 4
+17 mod 11@6@17 = 1*11 + 6
+-17 mod 11@5@-17 = -2*11 + 5
+.TE
+.PP
+A gcd tulajdonságai szintén egyszerűsítik a számolást. A gcd(a,b) = gcd(b,a), a gcd(a,0) = |a|, és ha k nem nulla, akkor gcd(k*a,k*b) = |k|*gcd(a,b). Ezek a szabályok lehetővé teszik, hogy közös tényezőt vonjunk ki, vagy hogy a nagyobb számot a kisebb maradékára cseréljük. A 48 és 18 esetben 48 = 2*18 + 12, 18 = 1*12 + 6, 12 = 2*6 + 0, ezért a gcd 6.
+.PP
+A lineáris kombináció itt is ellenőrizhető: 6 = 18 - 12 = 18 - (48 - 2*18) = -48 + 3*18. Tehát -1*48 + 3*18 = -48 + 54 = 6. A kiterjesztett algoritmus pontosan ezt a visszahelyettesítést automatizálja. A prímfaktorizációval szemben az Euklidészi algoritmus nem igényli a számok teljes bontását; ezért nagy egész számok esetén is hatékony marad.
+.PP
+A reprezentáns kiválasztása a moduláris inverznél is fontos. Ha x egy inverz, akkor x + n is ugyanazt az osztályt jelöli, ezért az inverz nem egyetlen egész szám, hanem egy maradékosztály. A gyakorlatban a legkisebb nemnegatív reprezentánst szokás megadni. A 3 inverze mod 11 tehát 4, de 15, 26 és más 4 + 11*k értékek is ugyanazt az osztályt adják.
+.SH
+A számolás ellenőrzése
+.PP
+Minden munkált példánál három ellenőrzést érdemes elvégezni. Először számítsuk ki az eredményt egy másik úton: például a szorzást előbb a modulus szerint csökkentve, majd a végén maradékot véve. Másodszor ellenőrizzük a definíciót: a kapott érték valóban kielégíti-e a kongruenciát. Harmadszor keressük meg a szélső eseteket: nulla, negatív szám, modulus 1 és nem invertálható együttható.
+.TP
+Definíció
+A maradékos osztás és a kongruencia jelölése egyezik-e a fejezetben használt konvencióval?
+.TP
+Számolás
+A köztes lépések maradékai helyesek, és a végső eredmény ugyanazt az osztályt adja-e más úton számolva?
+.TP
+Feltétel
+A gcd, a prím vagy a relatív prím feltétel valóban teljesül-e? Ha nem, az inverz vagy a megoldás állítása érvénytelen.
+.TP
+Határ
+A nulla modulus, a nulla együttható és a negatív maradék kezelése egyértelmű-e?
+.PP
+Ez a lista nem helyettesíti a formális bizonyítást, de megakadályozza a leggyakoribb hibákat. A 6*x = 9 mod 15 példában például a gcd oszthatósági feltétele és a három megoldás külön ellenőrizhető. A 2*x = 1 mod 4 példában viszont már a gcd feltétel megbukik, ezért nem érdemes tovább próbálkozni. A helyes következtetés nem a képlet szépségén, hanem a feltételek ellenőrzésén múlik.
+.PP
+A kriptográfiai alkalmazásokban ugyanez a fegyelem a paraméterekre is vonatkozik. Egy nagy modulus önmagában nem bizonyít semmit, ha a generálás kiszámítható, vagy ha a kulcsot rosszul tárolják. A szabványok és a library forráskódja segíthet a pontos leírásban, de a helyes használat továbbra is a mi felelősségünk. :3 btw, a számolás akkor cooked, ha a feltételeket csak utólag próbáljuk megmenteni.
+.SH
+A kongruencia műveletei
+.PP
+A kongruencia alapműveletei könnyen ellenőrizhető. Összeadásnál a maradékokat külön-külön is vehetjük, majd összeadhatjuk őket. Szorzásnál ugyanígy járunk el. Kivonásnál a különbség maradéka is meghatározható, de a negatív maradékot a konvenció szerint pozitív reprezentánsra kell hozni. Osztásnál csak akkor járhatunk el inverz segítségével, ha az osztandó elem invertálható a modulusban.
+.TS
+tab(@), allbox;
+l l l l.
+Művelet@Számítás@Eredmény@Indoklás
+Összeadás@7 + 8 mod 13@2@15 = 1*13 + 2
+Szorzás@7*8 mod 13@4@56 = 4*13 + 4
+Kivonás@5 - 9 mod 7@3@-4 = -1*7 + 3
+Hatványozás@2^5 mod 7@4@32 = 4*7 + 4
+Osztás@2*x = 1 mod 4@nincs megoldás@gcd(2,4) = 2 nem osztja az 1-et
+.TE
+.PP
+A táblázat utolsó sora tudatosan figyelmeztetés. A 2*x = 1 mod 4 egyenletnek nincs megoldása: a 2*x mindig páros, ezért mod 4-ben csak 0 vagy 2 maradékot adhat, az 1 pedig páratlan. Ezért az „osztunk kettővel” lépést nem szabad automatikusan elvégezni. A lineáris kongruencia általános szabálya később pontosítja, mikor létezik megoldás és hány különböző maradékosztály van.
+.PP
+A modulus 1 esetben minden egész kongruens nullával, mert minden különbség osztható 1-gyel. A modulus 0 nem használható a szokásos maradékos osztásban. Negatív modulus esetén a |n| modulusú kongruencia ugyanazt a relációt adja, de a reprezentáns kiválasztása külön megállapodás. Ezek a részletek nem díszek: egy API vagy képlet pontos definíciója nélkül a példák nem reprodukálhatóak.
+.PP
+A moduláris hatványozáshoz a bináris módszer ad gyakorlati módot. A kitevőt kettes számrendszerben bontjuk, négyzetre emelünk, és csak azokat a részleteket szorozzuk össze, ahol a bináris számjegy egyes. A következő pseudokód csak ezt a lépést írja le; nem tartalmaz kriptográfiai könyvtárat:
 .nf
-print(pow(3, -1, 11))  # 4
-print(pow(2, 10, 11))  # 1, Fermat kis tétele miatt
+modpow(a,k,n):
+    eredmény = 1 mod n
+    a = a mod n
+    amíg k > 0:
+        ha k mod 2 = 1:
+            eredmény = (eredmény*a) mod n
+        a = (a*a) mod n
+        k = k div 2
+    vissza eredmény
 .fi
 .PP
-Az Euklidészi algoritmus a gcd(17,11) értékét adja: 17 = 1*11 + 6, 11 = 1*6 + 5, 6 = 1*5 + 1, ezért a gcd 1. A kiterjesztett változat a visszahelyettesítést is elvégzi.
+Vegyük a 3^13 mod 7 esetet. A 13 binárisan 1101, vagyis 8 + 4 + 1. A 3^1 mod 7 = 3, a 3^2 mod 7 = 2, a 3^4 mod 7 = 4 és a 3^8 mod 7 = 2. A kiválasztott részek szorzata 2*4*3 = 24, ami 3 mod 7. A módszer ugyanazt az eredményt adja, mint a hosszú szorzás, de a köztes számok kisebbek maradnak.
+.SH
+Lineáris kongruenciák és megoldásszám
+.PP
+Egy általános lineáris kongruencia a*x = b mod n alakú. Jelölje d a gcd(a,n) értékét. Megoldás pontosan akkor létezik, ha d osztja b-t. Ha igen, a egyenletet d-vel osztva a/(d)*x = b/(d) mod n/(d) adódik. Az új együttható és az új modulus relatív prímek, ezért egy megoldás létezik az új modulus szerint; az eredeti modulus n szerint d különböző megoldásosztály kapható.
+.PP
+Példa: 6*x = 9 mod 15. Itt d = 3, és 3 osztja a 9-et. Az egyenletet 3-mal osztva 2*x = 3 mod 5 adódik. A 2 inverze mod 5 a 3, mert 2*3 = 6 = 1 mod 5. Ezért x = 3*3 = 9 = 4 mod 5. Az eredeti modulus 15 szerint a megoldások 4, 9 és 14. Mindhárom ellenőrizhető: 6*4 = 24 = 9 mod 15, 6*9 = 54 = 9 mod 15 és 6*14 = 84 = 9 mod 15.
+.PP
+Ha ugyanez a modulus mellett a jobb oldal 4 lenne, a 6*x = 4 mod 15 egyenletnek nem lenne megoldása, mert a gcd 3 nem osztja a 4-et. A d oszthatósági feltétel tehát nem formai részlet, hanem a megoldhatóság szükséges és elégséges feltétele. A moduláris inverz csak a d = 1 különleges esetben ad egyértelmű választ az eredeti modulus szerint.
+.PP
+Ez a gondolatmenet később a véges testek és a csoportműveletek leírásánál is visszatér. A gyűrűben nem minden elem invertálható, a testben viszont minden nemnulla elem igen. A különbség nem nyelvtani finomság: egy RSA-modulus vagy egy véges test egyenletei más szerkezetet követnek. A számelméleti alapok itt segítenek abban, hogy ne keverjük össze a gyűrű és a test állításait.
+.SH
+A kiterjesztett algoritmus tabulálása
+.PP
+A kiterjesztett Euklidészi algoritmus működését könnyebb követni, ha minden maradékhoz együtthatópárt tárolunk. A párok azt jelentik, hogy a maradék a két eredeti szám lineáris kombinációja. A 17 és 11 esetben a táblázat a következő:
+.TS
+tab(@), allbox;
+l l l l.
+Lépés@Maradék@17 együttható@11 együttható
+Kezdő érték@17@1@0
+Kezdő érték@11@0@1
+Első maradék@6@1@-1
+Második maradék@5@-1@2
+Utolsó maradék@1@2@-3
+.TE
+.PP
+A 6 együtthatói 1 és -1, mert 17 - 11 = 6. Az 5 együtthatói -1 és 2, mert 11 - 6 = 11 - (17 - 11) = -17 + 2*11. Az 1 együtthatói 2 és -3, mert 6 - 5 = (17 - 11) - (-17 + 2*11) = 2*17 - 3*11. A tábla minden sora ugyanazt az invariant tartja fenn, nem csak a maradék számértékét.
+.PP
+A gyakorlati kódolásnál a régi és az új együtthatópárokat egyszerre frissítjük. Ha egy lépésben q az egész osztás hányadosa és r a maradék, akkor az új együtthatók a régi második és harmadik értékből, valamint q-val történő korrekcióból adódnak. A pontos implementáció nem tárgya ennek a fejezetnek; a lényeg az, hogy a visszahelyettesítés nem találgatás, hanem a lépések megfordítása.
+.PP
+A tabulálás segít hibát találni is. Ha egy sorban a maradék nem egyenlő a két együttható által adott kombinációval, valamelyik korábbi lépés el lett rontva. Ezért a kiterjesztett algoritmus nem csak egy válasz, hanem önellenőrző eljárás is. A kis példákban ez különösen hasznos, mert minden eredmény kézzel ellenőrizhető.
+.SH
+Prímek, modulok és paraméterek
+.PP
+A prím és a relatív prím két különböző tulajdonság. A 7 prím, a 15 nem prím, de a 7 és 15 relatív prímek, mert gcd(7,15) = 1. A 8 és 15 szintén relatív prímek, holott egyik szám sem prím. A moduláris inverz létezéséhez csak a gcd = 1 kell, nem az, hogy a modulus prím legyen. Ezért a „minden prím modul jó” vagy a „minden relatív prím pár biztonságos” állítások egyaránt tévesek.
+.PP
+A paraméterválasztásban három kérdést kell külön kezelni. Először a matematikai szerkezetet: milyen modulusra, csoportra vagy testre dolgozunk. Másodszor a méretet: elég nagy-e a támadói számítások ellen. Harmadszor a generálást és kezelést: ki hozta létre a paramétert, és hogyan védett a kulcs. A kis számelméleti példa csak az első kérdéshez ad mintát; a másik kettő nélkül a rendszer cooked maradhat.
+.PP
+A RSA és a Diffie–Hellman későbbi fejezetei nagy számokat és pontos paraméterleírást igényelnek. A szabványok és ajánlások segítenek a méret és az életciklus kiválasztásában, de nem helyettesítik a konkrét modul vagy protokoll-review-t. A FIPS 140-3 a kriptográfiai modul vizsgálatáról szól; a FIPS 186-5 a digitális aláírásokról; a kulcskezelési ajánlások pedig a kulcsok generálását, tárolását és rotációját tárgyalják. Egyik sem változtatja meg a gcd definícióját.
+.PP
+A review listában ezért külön sorban szerepeljen a modulus, a csoport vagy test, a kulcsméret, a véletlen forrás és a visszavonási eljárás. Ha valamelyik hiányzik, a matematikai példák önmagukban nem bizonyítják a rendszer biztonságát. :3 btw, a szép képletek nem helyettesítik a paraméterjegyzéket.
 .SH
 Biztonsági határok
 .PP
-A kis példák oktatási célokra valók. A valós kulcsok nem „kicsi prímekből” állnak, és a moduláris inverz létezése önmagában nem biztonsági garancia. A gyenge véletlen vagy a rossz paraméterválasztás még mindig cooked lehet.
+A kis példák oktatási célokra valók. A valós kulcsok nem „kicsi prímekből” állnak, és a moduláris inverz létezése önmagában nem biztonsági garancia. A gyenge véletlen vagy a rossz paraméterválasztás még mindig cooked lehet. Nem szabad ezeket a példákat éles RSA-, DH- vagy ECC-paraméterként másolni.
 .PP
-:3 btw, ne keverjük a moduláris inverzt a normális osztással; a kettő nem ugyanaz a művelet.
+A moduláris osztás nem ugyanaz, mint a valós számok osztása. A 3/11 valós érték egy tört, míg a 3 moduláris inverze mod 11 egy egész részosztály. A két fogalom összekeverése hibás eredményt ad. Hasonlóan a gcd = 1 nem jelenti azt, hogy a számok prímfaktorizációja triviális, és a maradékos egyenletek megoldása nem helyettesíti a protokoll hitelesítését.
+.PP
+A számítógépes megvalósításnál a méret, a kódolás és a hibaállapot is számít. Egy negatív bemenet maradéka más konvenciót követhet, mint a nemnegatív; egy nulla modulus nem értelmezhető; a túl nagy számok esetén a fix szélességű tárolás túlcsordulhat. Ezek nem elméleti részletek, hanem a helyes interfész leírásának részei. :3 feral hiba, ha a példában csak a szép számok szerepelnek.
+.PP
+A laborban nincs szükség kriptográfiai könyvtárra. A fenti lépéseket kézzel vagy egyszerű, nem kriptográfiai jellegű pseudokóddal ellenőrizhetjük. A library forráskódja későbbi olvasása forrásanyag lehet, de nem futtatandó és nem telepítendő. A valódi kulcsok generálását és használatát mindig hiteles eszközökre és eljárásokra bízzuk.
 .SH
 Gyakorlatok
 .TP
 1
-Számolja ki 7*8 mod 13 értékét. Megoldás: 56 mod 13 = 4.
+Számold ki a gcd(252,105) értékét az Euklidészi algoritmussal, majd írd fel a 21 kifejezését a 252 és 105 lineáris kombinációjaként. Megoldás: 252 = 2*105 + 42, 105 = 2*42 + 21, 42 = 2*21 + 0, tehát a gcd 21. Visszahelyettesítéssel 21 = 105 - 2*42 = 105 - 2*(252 - 2*105) = -2*252 + 5*105. A két együttható tehát -2 és 5.
 .TP
 2
-Keresse meg 5 moduláris inverzét mod 11. Megoldás: 9, mert 5*9 = 45 és 45 mod 11 = 1.
-.TP
-3
-Miért nem létezik 2 moduláris inverze mod 4? Megoldás: mert gcd(2,4) = 2, nem 1.
+Keresse meg az 5 moduláris inverzét 11-gyel, és magyarázza meg, miért nem létezik a 2 moduláris inverze 4-gyel. Megoldás: 5*9 = 45 = 4*11 + 1, ezért az inverz 9. A 2 és 4 gcd-je 2, nem 1, ezért 2*x soha nem lehet kongruens 1-gyel 4 modulóban: minden páros szám páros maradékot ad, az 1 pedig páratlan.
+.SH
+A paraméterek dokumentálása
+.PP
+A számelméleti példák akkor válnak használhatóvá a kriptográfiában, ha a paramétereket külön dokumentáljuk. Egy paraméterjegyzék legalább a modulus vagy csoport nevét, a kulcsméretet, a generálás módját, a felhasználási célt és az érvényességi időt tartalmazza. Ha egy érték csak oktatási példa, ezt egyértelműen jelezni kell. A „teszt modulus 11” felirat megakadályozza, hogy valaki éles kulcsként másolja.
+.TS
+tab(@), allbox;
+l l.
+Mező@Mit kell rögzíteni
+Matematikai szerkezet@Modulus, csoport vagy véges test és a műveletek definíciója
+Méret@Bitben vagy bájtban megadott kulcs- és modulusméret
+Eredet@Hiteles paraméter-forrás, generálási eljárás és véletlen forrás
+Cél@Titkosítás, aláírás, kulcscsere vagy más konkrét felhasználás
+Életciklus@Lejárat, rotáció, visszavonás és kulcsvesztés kezelése
+Ellenőrzés@Tesztvektor, review, tanúsítvány vagy más bizonyíték
+.TE
+.PP
+A dokumentált példa tehát így nézhet ki: a modulus 11, a cél kizárólag a maradékos számolás bemutatása, és nincs éles kulcs vagy biztonsági állítás. Ezzel szemben egy RSA-paraméterjegyzékben nagy prímek, pontos kulcsméret és hiteles generálási eljárás szerepelne. A két szint nem keverhető össze. A dokumentumok közötti különbség nem formai: a kis példa eredménye nem használható biztonsági garanciaként.
+.PP
+A FIPS-szabványok és ajánlások segítenek a paraméterjegyzék kitöltésében. A FIPS 186-5 a digitális aláírásokra vonatkozik, a kulcskezelési ajánlások a generálásra és életciklusra, a FIPS 140-3 pedig a modul vizsgálatára. Ezek nem azt mondják meg, hogy egy adott kis modulus biztonságos. A konkrét státuszt és a kiadást a használat előtt ellenőrizni kell, mert a történeti és az aktuális kiadások nem keverendők.
+.PP
+A review során kérdezzük meg: ki adta a paramétert, hol van rögzítve a forrása, és mi történik, ha a paraméter kompromittálódik? Ha a válasz csak annyi, hogy „a library tudja”, a modell hiányzik. A jó dokumentáció megnevezi a korlátokat is: egy modul hitelesítése nem fedi le a protokoll hibáit, és egy nagy szám nem pótolja a véletlen forrást. :3 cooked lenne ezt kihagyni.
 .SH
 Összefoglaló
 .PP
-A moduláris aritmetika a RSA, a DH és a véges testek nyelve. A maradék, a gcd és az inverz együtt adják a későbbi építőköveket. :3
+A moduláris aritmetika a RSA, a Diffie–Hellman és a véges testek nyelve. A maradék, a gcd, az Euklidészi algoritmus és az inverz együtt adják a későbbi építőköveket. A kis számolás csak a gondolatmenet ellenőrzésére való; a valódi biztonság paraméterek, hiteles források és jó megvalósítás kérdése. :3
