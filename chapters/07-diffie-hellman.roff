@@ -1,0 +1,50 @@
+.\" @section 07-diffie-hellman
+.NH
+7. Diffie–Hellman kulcscsere
+.SH
+Cél és előfeltételek
+.PP
+:3 Két fél nyilvános csatornán úgy állapodik meg közös titokban, hogy senki sem látja a privát kulcsokat.
+.PP
+Előfeltétel a moduláris hatványozás és a diszkrét logaritmus fogalma. A fejezet a véges testbeli DH-t, az ECDH-t és a MITM-problémát tárgyalja.
+.SH
+Fogalmak
+.TP
+Diszkrét logaritmus
+Adott bázis mellett azt keresi, melyik kitevő ad egy adott eredményt; a nehézség a biztonság alapja.
+.TP
+Finit testbeli DH
+A felek privát kitevőket választanak, nyilvános értékeket cserélnek, majd ugyanazt a közös titkot számolják.
+.TP
+Efemér kulcs
+Csak egy munkamenetre él; a későbbi kulcsokat nem teszi kiszámíthatóvá a korábbi forgalom.
+.TP
+MITM
+Aktív közbeavatkozó, aki mindkét oldallal külön kulcsot cserélhet, ha nincs hitelesítés.
+.SH
+Munkált példa
+.PP
+Játékpélda: p = 23 és g = 5. Alice privát kitevője 6, így a nyilvános értéke 5 a 6. hatványa mod 23 = 8. Bob privát kitevője 15, így a nyilvános értéke 5 a 15. hatványa mod 23 = 19. Mindketten a másik nyilvános értékéből számolnak: 8 a 15. hatványa mod 23 = 2 és 19 a 6. hatványa mod 23 = 2. A közös titok 2.
+.PP
+Ez csak a mechanikát mutatja. A valós rendszerben nagy paraméterek, hitelesítés és efemér kulcsok kellenek; a kis számok nem biztonságosak.
+.SH
+Biztonsági határok
+.PP
+A nyilvános csere önmagában nem hitelesít. Aktív MITM nélkül is szükség van azonosításra, különben Eve mindkét oldalt becsaphatja. Az ECDH és az X25519 a görbealapú változat; a kulcsszármaztatáshoz HKDF-et használjunk.
+.PP
+:3 Real talk: a „nyilvános” kulcs nem jelenti azt, hogy hiteles.
+.SH
+Gyakorlatok
+.TP
+1
+Számolja ki a példa Alice nyilvános értékét, ha a privát kitevő 6. Megoldás: 8.
+.TP
+2
+Miért nem elég a DH hitelesítés nélkül? Megoldás: aktív közbeavatkozó kulcsot cserélhet mindkét féllel.
+.TP
+3
+Miért használunk efemér kulcsokat? Megoldás: hogy egy későbbi kulcskompromittálódás ne tegye kiszámíthatóvá a korábbi forgalmat.
+.SH
+Összefoglaló
+.PP
+A DH kulcscserét ad, nem automatikus bizalmat. A hitelesítés és a kulcsszármaztatás a következő lépés. :3
