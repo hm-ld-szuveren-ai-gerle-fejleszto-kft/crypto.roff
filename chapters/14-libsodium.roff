@@ -4,74 +4,375 @@
 .SH
 Cél és előfeltételek
 .PP
-:3 A libsodium nem új algoritmus, hanem biztonságos API-k csomagja.
+:3 A libsodium nem új algoritmus, hanem biztonságos API-k csomagja. A library jelenléte nem mentesít a kulcs, a nonce és a protokoll felelőssége alól; cooked vagy.
 .PP
-Előfeltétel a secretbox, box, sign és KDF fogalma. A jelenlegi gépen a libsodium nincs telepítve, ezért a példa forrásalapú és nem fordítva.
+Előfeltétel a secretbox, box, sign és KDF fogalma. A fejezet a vendored libsodium forrásfájljait és fejléceit elemzi. A C példák csak olvasási segédletek; nem fordítjuk, nem futtatjuk és nem telepítjük a library-t.
+.PP
+A cél, hogy lássuk, melyik API mit ad, milyen pufferméretet és hibaállapotot vár, valamint hol kezdődik a felhasználó felelőssége. A forrásolvasás konkrét bizonyítékot ad a snapshothoz, de nem bizonyítja minden platform vagy verzió biztonságát. :3
 .SH
 Fogalmak
 .TP
 secretbox
-Szimmetrikus, hitelesített titkosítás magas szintű API-val.
+Szimmetrikus, hitelesített titkosítási API; a snapshotban az XSalsa20-Poly1305 változat az alapértelmezett.
 .TP
 box
-Nyilvános kulcsú csomag, amely a kulcscserét és a titkosítást egyesíti.
+Nyilvános kulcsú csomag, amely a kulcscserét és a titkosítást egyesíti; a felhasználónak hitelesítenie kell a nyilvános kulcsokat.
 .TP
 sign
-Ed25519-alapú aláírás és ellenőrzés.
+Ed25519-alapú aláírás és verifikáció; a privát mag és a nyilvános kulcs külön kezelendő.
 .TP
 KDF és generichash
-Kulcsszármaztatás és általános hash műveletek; nem házi primitívek.
+Kulcsszármaztatás és BLAKE2b-alapú hash műveletek; nem házi primitívek és nem jelszótárolási megoldások önmagukban.
+.TP
+AEAD
+Hitelesített titkosítás asszociált adattal; a fejléc és a kontextus is védett lehet.
+.TP
+secretstream
+Állapotalapú üzenetfolyam API; a push és pull műveletek sorrendje és a tag-ek kezelése kötelező.
+.TP
+randombytes
+A libsodium véletlen interfésze; a determinisztikus változat tesztcélokra, nem éles kulcsgenerálásra való.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+API@Fő cél@Felhasználói felelősség
+secretbox@Szimmetrikus AEAD-szerű csomag@Egyedi nonce és kulcs
+box@Nyilvános kulcsú csomag@Nyilvános kulcs hitelesítése
+sign@Digitális aláírás@Pontos üzenet és kulcsbinding
+AEAD@Associated data védelem@Helyes kontextus
+secretstream@Üzenetfolyam@Állapot és sorrend
+.TE
+.ps 10
+.vs 12
 .SH
 Munkált példa
 .PP
-A következő teljes C-példa a secretbox egyszerű használatát mutatja. A kulcs és a nonce véletlen; a visszafejtés ugyanazzal a kulccsal és noncéval történik. Ez forrásalapú példa, nem lett fordítva ezen a gépen.
+Egy secretbox easy műveletnél a kimeneti puffer mérete az üzenet hossza plusz a MAC mérete. A visszafejtés bemeneti hossza pontosan ez legyen. A C nyelvi sizeof operátor karakterláncnál tartalmazza a záró nullát, pointer esetén pedig a pointer méretét adja; mindkettő hibás hosszszámítás lehet.
 .nf
+message_len = strlen(message)
+ciphertext_len = message_len + crypto_secretbox_MACBYTES
+encrypt(ciphertext, ciphertext_len, message, message_len, nonce, key)
+decrypt(plaintext, ciphertext, ciphertext_len, nonce, key)
+.fi
+.PP
+Ez csak a hosszszámítás logikája. A valódi API hívásnál a kimeneti puffert pontosan ciphertext_len bájt méretűre kell foglalni, és a visszatérési értéket ellenőrizni kell. A decrypt csak sikeres hitelesítés után adja ki a nyílt szöveget. A példa nem tartalmaz kulcsértéket és nem futtatható program.
+.PP
+A snapshot crypto_secretbox_easy.c forrása ezt a szerkezetet mutatja: a easy wrapper a MAC-ot az elejére írja, majd a detached műveletet hívja a ciphertexttel a MAC után. A open_easy először ellenőrzi, hogy a bemenet legalább MACBYTES hosszú-e. A hibás hossz tehát nem csak memóriabiztonsági kérdés; a hitelesítés is meghibásodhat.
 .ps 7
 .vs 8
-#include <sodium.h>
-#include <string.h>
-int main(void) {
-    if (sodium_init() < 0) return 1;
-    unsigned char key[crypto_secretbox_KEYBYTES];
-    unsigned char nonce[crypto_secretbox_NONCEBYTES];
-    randombytes_buf(key, sizeof key);
-    randombytes_buf(nonce, sizeof nonce);
-    const char *message = "test message";
-    unsigned char encrypted[sizeof message + crypto_secretbox_MACBYTES];
-    if (crypto_secretbox_easy(encrypted, (const unsigned char *)message,
-                              strlen(message), nonce, key) != 0) return 2;
-    unsigned char decrypted[sizeof message];
-    if (crypto_secretbox_open_easy(decrypted, encrypted, sizeof encrypted,
-                                   nonce, key) != 0) return 3;
-    decrypted[strlen(message)] = '\0';
-    return strcmp((char *)decrypted, message) == 0 ? 0 : 4;
-}
-.fi
+.TS
+tab(@), allbox;
+l l l.
+Puffer@Helyes méret@Tipikus hiba
+Üzenet@message_len@sizeof pointer vagy felesleges záró nulla
+Titkosított kimenet@message_len + MACBYTES@A MAC hosszának elhagyása
+Visszafejtés bemenete@Ugyanaz a ciphertext_len@Túl rövid vagy túl hosszú bemenet
+.TE
 .ps 10
 .vs 12
-A telepítés ellenőrzése:
-.nf
-pkg-config --exists libsodium
-# ezen a gépen nem-nullás; ne telepítsünk engedély nélkül
-.fi
+.SH
+A secretbox forrásának olvasása
+.PP
+A vendor/libsodium/src/libsodium/crypto_secretbox/crypto_secretbox_easy.c fájl a crypto_secretbox_detached függvényt valósítja meg. A függvény HSalsa20-mal származtat al-kulcsot, majd Salsa20 és Poly1305 műveleteket használ. A block0 és subkey pufferek a művelet végén sodium_memzero hívást kapnak. Ez konkrét forrásbizonyíték, nem általános állítás minden libsodium verzióról.
+.PP
+A crypto_secretbox_easy függvény ellenőrzi, hogy az üzenet hossza nem haladja-e meg a MESSAGEBYTES_MAX értéket. Túl nagy bemenetnél sodium_misuse hívást alkalmaz. Sikeres esetben a detached függvényt a c + MACBYTES eltolással hívja, miközben a MAC a kimenet elejére kerül. A wrapper tehát nem új algoritmust ír, hanem a pufferelrendezést kezeli.
+.PP
+A crypto_secretbox_open_detached a Poly1305 verifikációt a nyílt szöveg kiadása előtt végzi el. Ha a verifikáció hibás, a függvény törli a ideiglenes puffereket és -1-gyel tér vissza. Ha a kimeneti puffer NULL, a verifikáció után mégis visszatérhet sikerrel. A easy open wrapper előbb a csonkított bemenetet utasítja el, ha a hossz kisebb MACBYTES-nél.
+.PP
+A forrásolvasás további tanulsága a puffer átfedés kezelése. A detached művelet memmove-t használhat részleges átfedés esetén, de ez nem jogosít fel minden felhasználói pufferkombinációra. A secretstream header megjegyzése kifejezetten tiltja az in-place műveletet; az API-k korlátait nem szabad felülírni. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Forrásrész@Megfigyelt viselkedés@Biztonsági következmény
+MAC elrendezés@A MAC a kimenet elején@A hossz és offset pontos kezelése
+Verifikáció előtt@Poly1305 ellenőrzés dekódolás előtt@Hamis nyílt szöveg elutasítása
+Rövid bemenet@open_easy elutasít@Csonkítás fail closed
+Ideiglenes pufferek@Sodium_memzero hívások@Zeroization a forrásban látható
+.TE
+.ps 10
+.vs 12
+.SH
+A randombytes forrása
+.PP
+A vendor/libsodium/src/libsodium/randombytes/randombytes.c a randombytes_buf függvényt egy implementation struktúrán keresztül hívja meg. Az alapértelmezett implementáció rendszerint a sysrandom háttér; egyedi vagy alapértelmezett implementáció fordítási makrókkal cserélhető. A randombytes_init_if_needed és randombytes_stir a inicializálást és keverést végzi.
+.PP
+A randombytes_uniform rejection samplinget használ a modulo bias elkerülésére. A függvény addig kér új értéket, amíg a bemenet a megfelelő tartományba nem esik. Ez konkrét példa arra, miért nem szabad nyers modulo művelettel helyettesíteni az uniform API-t.
+.PP
+A randombytes_buf_deterministic ChaCha20-IETF műveletet használ egy rögzített nonce-val és a megadott seeddel. Ez reprodukálható kimenetet ad, de éles kulcs esetén épp a ismert seed a kockázat. A tesztvektorokat nem szabad éles kulcsgenerálásra felhasználni.
+.PP
+A randombytes_buf visszatérési értéke void; a háttér hiba esetén a libsodium más viselkedést alkalmazhat. A felhasználói kód ezért ne próbálja meg saját fallbackkel helyettesíteni a véletlent. A generátor állapotának fork és klón kezelése a platform és a library dokumentációjának része. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Randombytes elem@Forrás alapján látható@Mit nem szabad hinni
+Implementáció dispatch@Függvény-mutatók hívása@Minden platform azonos
+Uniform rejection@Ismételt mintavétel@Nyers modulo helyettesítése
+Determinisztikus DRBG@Fix nonce és seed@Éles kulcs ismert seedből
+Init és stir@Lusta inicializálás@A fork állapot automatikus biztonsága
+.TE
+.ps 10
+.vs 12
+.SH
+A sign és box API-k
+.PP
+A crypto_sign_ed25519.h fejléc 64 bájt aláírást, 32 bájt seedet, 32 bájt nyilvános kulcsot és 64 bájt titkos kulcsot deklarál. A titkos kulcs a seed és a nyilvános kulcs kombinációja. A detached és combined változatok külön API-k; a prehash változatok paramétereit nem szabad felcserélni.
+.PP
+A crypto_box_curve25519xchacha20poly1305.h nyilvános és titkos kulcsot, 24 bájt nonce-t és 16 bájt MAC-ot deklarál. Az easy, detached, afternm és seal változatok külön műveleti modelleket adnak. A box nem automatikus identitáshitelesítés: a másik fél nyilvános kulcsának eredetét külön kell hitelesíteni.
+.PP
+A box_seal_curve25519xchacha20poly1305.c forrása efemér kulcspárt generál, a nonce-t a két nyilvános kulcs hash-éből származtatja, majd az efemér nyilvános kulcsot a kimenet elejére írja. A seal_open a rövid bemenetet elutasítja. A seal küldőhitelesítése korlátozott; ha a feladó identitása számít, külön aláírás vagy hitelesített kulcscsere kell.
+.PP
+A crypto_kx.h a client és server session key függvényeket deklarálja rx és tx kimenetekkel. A primitive azonosító x25519blake2b. Ez nem helyettesíti a transzkript hitelesítését és a replay védelmet; a protokollnak külön kell kezelnie az identitást és a frissességet. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+API@Deklarált méret vagy primitív@Használati korlát
+Ed25519 sign@64 bájt aláírás@Pontos verifikáció és kulcsbinding
+Curve25519 box@32 bájt kulcsok és 24 bájt nonce@Nyilvános kulcs hitelesítése
+Box seal@Efemér nyilvános kulcs az elején@Nem automatikus küldő azonosítás
+crypto_kx@x25519blake2b@Transzkript és replay külön kezelése
+.TE
+.ps 10
+.vs 12
+.SH
+AEAD és secretstream használata
+.PP
+A crypto_aead_xchacha20poly1305_ietf.h fejléc 32 bájt kulcsot, 24 bájt nonce-t és 16 bájt tag-et deklarál. Az encrypt függvény associated data bemenetet is fogad. Ha a fejléc, a verzió vagy a kulcsazonosító védendő, az AEAD associated data mezője ezt hitelesítheti. A secretbox alap API-ja nem ad ugyanezt a kényelmes associated data interfészt.
+.PP
+A decrypt függvény csak érvényes hitelesítés után adja ki a nyílt szöveget. Az asszociált adat megváltoztatása a verifikációt meghibásítja. A hibaállapotot nem szabad figyelmen kívül hagyni, és a nyílt szöveget nem szabad részlegesen feldolgozni. A fail closed viselkedés az API biztonsági szerződésének része.
+.PP
+A crypto_secretstream_xchacha20poly1305.h állapotstruktúrát, header-t, tag-eket és rekey műveletet deklarál. A push és pull sorrendje meghatározza az állapotot; az üzenetek nem keverhetők össze anélkül, hogy a verifikáció észrevenné. A header a munkamenet elején kerül rögzítésre, és a pull inicializálásához szükséges.
+.PP
+A header megjegyzése kifejezetten tiltja a bemeneti és kimeneti puffer átfedését. A secretstream nem általános együzenetes secretbox helyettesítő. Ha az alkalmazás üzenethatárokat, tag-eket vagy rekey eseményt kezel, az állapotgépet is specifikálnia kell. A rekey csak akkor jó, ha a sorrend és a kulcsállapot egyértelmű.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+API@Mit ad@Kötelező felhasználói lépés
+AEAD@Associated data védelem@Kontextus és hibaállapot
+Secretstream@Állapotalapú üzenetfolyam@Header, sorrend és tag-ek
+Rekey@Kulcsállapot frissítése@A protokoll sorrendje
+Pufferkorlát@Átfedés tiltása@Külön pufferek és méretek
+.TE
+.ps 10
+.vs 12
+.SH
+KDF, generichash és jelszókezelés
+.PP
+A crypto_kdf_hkdf_sha256.h extract és expand műveleteket deklarál. Az extract a bemeneti kulcsanyagot tömöríti, az expand pedig különböző célokra származtat kulcsokat. A ctx mező a kontextust azonosítja. Ha két alkalmazás ugyanazt a kontextust használja, ugyanazt a kulcsot kaphatja; a doménszétválasztás ezért kötelező.
+.PP
+A crypto_generichash_blake2b.h kulcsos és kulcs nélküli hash műveleteket, valamint salt és personal mezőket deklarál. A kulcsos generichash nem helyettesíti az AEAD hitelesítését minden protokollban. A jelszó alapú védelemhez Argon2id vagy más megfelelő KDF kell, nem egy gyors hash.
+.PP
+A crypto_pwhash_argon2id.h Argon2id13 algoritmus azonosítót, só méretet és opslimit, valamint memlimit paramétereket deklarál. A str és str_verify függvények a jelszóhash tárolását és ellenőrzését segítik. A paramétereket a rendszer erőforrásaihoz és a házirendhez kell kalibrálni, nem véletlenszerűen növelni.
+.PP
+A jelszó soha ne kerüljön forráskódba, naplóba vagy parancssorba. A só nem feltétlenül titok, de minden felhasználóhoz egyedi legyen. A hash tárolása után a nyers jelszót törölni kell a memóriából, ahol lehetséges. A KDF nem ad automatikusan biztonságos kulcskezelést vagy visszavonást. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+API@Cél@Rossz használat
+HKDF@Magas entrópiájú kulcs származtatása@Jelszó közvetlen expandálása
+Generichash@BLAKE2b hash vagy kulcsos hash@AEAD helyettesítése mindenhol
+Argon2id@Jelszó alapú kulcsszármaztatás@Gyors hash vagy gyenge paraméter
+Salt@Egyedi bemenet@Azonos só minden felhasználónak
+.TE
+.ps 10
+.vs 12
+.SH
+Kulcs és nonce életciklusa
+.PP
+A libsodium keygen függvényei a randombytes_buf segítségével generálnak kulcsot. A kulcsot védett tárolóban kell tartani, és csak a szükséges művelethez szabad hozzáférést adni. A kulcsazonosító és a verzió naplózható, a privát kulcsérték nem. A keygen sikeressége nem bizonyítja a tárolás biztonságát.
+.PP
+A nonce egyedisége kulcs szerint értendő. Ugyanazon kulcs alatt a nonce újrahasználata AEAD esetén súlyos biztonsági hiba. A véletlen nonce kolízióval járhat, ezért a használati mennyiséget és a kulcs életciklusát együtt kell tervezni. A számláló alapú megoldásnál a crash utáni állapot is kritikus.
+.PP
+A kulcsrotáció új kulcsot vezet be, de nem törli automatikusan a régi adatokat vagy másolatokat. A régi nyilvános kulcs szükséges lehet régi aláírások ellenőrzéséhez. A privát kulcsot csak addig szabad megőrizni, amíg ez indokolt. A visszavonás és a helyreállítás külön eljárás.
+.PP
+A sodium_memzero a forrásban látható puffer törlésére szolgál, de nem garantálja minden másolat eltűnését. A swap, a dump és a backup külön kezelendő. A munkamenet végén az efemér kulcsokat és a származtatott állapotot a specifikáció szerint törölni kell. A hardveres védelem csökkentheti a kockázatot, de nem teszi lehetetlenné a másolatokat. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Életciklus elem@Kötelező védelem@Rossz példa
+Kulcsgenerálás@Hiteles randombytes és védett tárolás@Nyílt kulcsfájl
+Nonce@Kulcs szerinti egyediség@Újraindítás utáni újrahasználat
+Rotáció@Verzió és régi adatok kezelése@A régi kulcs vak törlése
+Zeroization@Auditált memóriatörlés@Csak a látható puffer
+.TE
+.ps 10
+.vs 12
+.SH
+Implementáció és FIPS kontextus
+.PP
+A libsodium név nem jelent automatikusan FIPS 140-3 modulhitelesítést. A CMVP egy konkrét modul verzióját és működési környezetét azonosítja. Ha jóváhagyott algoritmus kell, a konkrét szabványt és a modul státuszát együtt kell ellenőrizni. A library forrásának olvasása nem helyettesíti a tanúsítványt.
+.PP
+Az Ed25519 a FIPS 186-5 keretében szerepel, de ez nem teszi automatikusan FIPS-kompatibilissé a libsodium teljes API-ját. Az XSalsa20 és más algoritmusok státusza külön értékelendő. A FIPS megfeleléshez a modul, az algoritmus, az üzemmód és a kulcskezelés együtt számít.
+.PP
+A posztkvantum snapshot forrásai között ML-KEM és ML-DSA fájlok is megtalálhatók. Ez nem jelenti azt, hogy egy protokoll azonnal migrálható vagy hogy minden API stabil. A migrációhoz külön protokoll-, kulcs- és kompatibilitási review kell. A régi és új algoritmusokat nem szabad vakon keverni. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+FIPS kérdés@Mit kell azonosítani@Mit nem szabad hinni
+Modul@Verzió és CMVP státusz@A library név elegendő
+Algoritmus@Szabvány és üzemmód@Minden API jóváhagyott
+Kulcskezelés@Generálás, tárolás és rotáció@A modul mindent kezel
+Migráció@Kompatibilitás és kulcsverziók@Azonnali vak csere
+.TE
+.ps 10
+.vs 12
+.SH
+Negatív tesztek és forrásreview
+.PP
+A negatív teszteknek csonkított cipher szöveget, módosított MAC-ot, rossz kulcsot és hibás associated data-t kell tartalmazniuk. A rövid bemenetnél a open_easy elutasítása várható. A módosított üzenetnél a verifikációnak meg kell hibáknia, és nyílt szöveget nem szabad kiadni.
+.PP
+A nonce teszt nem azt jelenti, hogy éles kulccsal szándékosan újrahasználunk egy nonce-t. A tesztet ártalmatlan modell vagy tesztvektor alapján kell tervezni. A fork és crash esetén azt kell ellenőrizni, hogy a kulcs és a nonce állapota nem ismétlődik-e. A tesztek nem futtathatók ezen a munkaterületen.
+.PP
+A forrásreview során a függvény nevét, a pufferméretet, a visszatérési értéket és a zeroization hívásokat kell külön ellenőrizni. A fejléc csak a deklarációt adja; a C forrás a tényleges viselkedést mutatja. A review jegyzőkönyvben a fájl elérési útja és a snapshot verziója is szerepeljen. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Negatív teszt@Várt eredmény@Mit nem szabad
+Rövid cipher szöveg@Elutasítás@Összeomlás vagy részleges kiadás
+Módosított MAC@Verifikációs hiba@Nyílt szöveg kiadása
+Rossz associated data@Verifikációs hiba@A kontextus figyelmen kívül hagyása
+Crash utáni állapot@Új kulcs vagy hiba@Nonce újrahasználat
+.TE
+.ps 10
+.vs 12
+.SH
+API választás és forrásinventory
+.PP
+Az API választás a céltól függ. Szimmetrikus üzenethez secretbox vagy AEAD kell; associated data esetén az AEAD a megfelelőbb. Nyilvános kulcsú csomaghoz box vagy crypto_kx használható, de a kulcs hitelesítése külön feladat. Aláíráshoz sign, jelszóhoz pwhash, kulcsszármaztatáshoz KDF kell.
+.PP
+A forrásinventory során először a fejlécet, majd a C implementációt és a teszteket kell azonosítani. A snapshotban több algoritmusváltozat is létezik; a név hasonlósága nem azonos API. A crypto_secretbox és a crypto_secretbox_xchacha20poly1305 külön fejlécet és primitív azonosítót használ.
+.PP
+A review végén minden állításhoz legyen primer bizonyíték. A fájlnév önmagában nem bizonyít működést, a teszt szándéka nem bizonyít sikert, és a library név nem bizonyít FIPS státuszt. A hiányzó bizonyítékot nyitott kérdésként kell jelölni. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Inventory elem@Mit mutat@Mit nem mutat
+Fejléc@API deklaráció és méretek@A C implementáció részletei
+C forrás@A tényleges művelet@A teljes library biztonsága
+Tesztfájl@A teszt szándéka@A futtatás eredménye
+Snapshot verzió@Az elemzés bázisa@A következő verzió automatikus biztonsága
+.TE
+.ps 10
+.vs 12
+.SH
+Puffer- és hibaállapot review
+.PP
+A puffer review első lépése a hosszak azonosítása. A message_len az üzenet bájt hossza, a MACBYTES a hitelesítő mérete, a ciphertext_len pedig a kettő összege. A pufferfoglalásnál a túlcsordulást és a típusok szélességét is ellenőrizni kell. A sizeof nem helyettesíti ezt a logikai számítást.
+.PP
+A konkrét példa: a test message karakterlánc 12 bájt hosszú. A secretbox MAC mérete 16 bájt, ezért az easy kimenet 28 bájt. A visszafejtéshez ugyanaz a 28 bájt szükséges. Ha a nyílt szöveget záró nullával tároljuk, külön 13 bájt puffer kell; ez nem változtatja meg a kriptográfiai üzenet hosszát.
+.PP
+A open_easy akkor utasítja el a bemenetet, ha a hossz kisebb MACBYTES-nél. A hossz önmagában még nem bizonyít hitelességet. A MAC verifikációja után csak akkor szabad a nyílt szöveget kiadni. A hibaállapotot a külső interfész általános hibaként kezelheti, de a belső napló hibakódot tartalmazhat.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Példa mező@Érték@Mit kell ellenőrizni
+Üzenet hossza@12 bájt@A karakterlánc valódi bájt hossza
+MAC hossza@16 bájt@Az API konstansa
+Ciphertext hossza@28 bájt@A puffer és a bemenet azonos hossza
+Záró nulla@Opcionális plusz 1 bájt@Nem része a kriptográfiai üzenetnek
+.TE
+.ps 10
+.vs 12
+.SH
+Protokollbinding és kulcs eredete
+.PP
+A sign API egy üzenetet és egy nyilvános kulcsot ellenőriz. Nem bizonyítja automatikusan, hogy a kulcs Alice-hez tartozik. A sign használata előtt a nyilvános kulcsot hitelesíteni kell, például tanúsítvánnyal vagy más kulcsbindinggel. A verifikáció után a kulcs felhasználási célját is ellenőrizni kell.
+.PP
+A box seal efemér kulcsot használ, ezért a küldő identitása nem automatikus. Ha a feladó azonosítása számít, külön aláírást vagy hitelesített kulcscserét kell hozzáadni. A crypto_kx session key függvényei sem adnak transzkript bindinget vagy replay védelmet. Ezek a protokoll feladatai.
+.PP
+A hibrid protokollban a nyilvános kulcsok hitelesítése után a közös titkot KDF-fel kell feldolgozni. Az info mezőben a protokoll verzió, a felek szerepei és a transzkript hash szerepeljen. A nyers közös titkot nem szabad közvetlen AEAD-kulcsként használni. A kulcs megerősítés és a frissességi állapot külön lépések.
+.PP
+A review negatív esetei: rossz nyilvános kulcs, másik szerep aláírása, csonkított transzkript és újraküldött munkamenet. Mindegyik elutasítandó. Ha egy eset sikeres, a protokollbinding hiányzik vagy hibás. A teszthez ártalmatlan tesztkulcsok és tesztüzenetek kellenek, nem éles adatok. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Protokoll hiba@Várt eredmény@Kötelező védelem
+Rossz nyilvános kulcs@Elutasítás@Kulcs hitelesítése
+Rossz aláírási szerep@Elutasítás@Doménszétválasztás
+Csonkított transzkript@Elutasítás@Teljes bájt sorozat
+Újraküldött munkamenet@Elutasítás@Frissességi állapot
+.TE
+.ps 10
+.vs 12
+.SH
+Forrásalapú ellenőrzőlista és incidens válasz
+.PP
+A review első lépése a pontos API azonosítása. A fejlécben szereplő konstansokat és a C forrásban látható elágazásokat kell összevetni. A pufferméreteket, a visszatérési értékeket és a zeroization hívásokat külön kell dokumentálni. A library verzióját és a snapshot elérési útját a jegyzőkönyvbe kell írni.
+.PP
+Ha nonce újrahasználat gyanúja merül fel, először le kell állítani az érintett kulcs további használatát. A kulcsazonosítót, a cipher szövegeket és a hibaidőpontokat meg kell őrizni. Ezután új kulcsot kell generálni, és a kárfelmérés alapján kell dönteni a régi adatokat érintő lépésekről. A vak törlés vagy újratelepítés nem megoldás.
+.PP
+A review végén a negatív teszteredményeknek szerepelniük kell a jegyzőkönyvben. A rövid bemenet, a módosított MAC és a rossz associated data mind elutasítandó. Ha a forrás vagy a teszt nem érhető el, az állítás nyitott marad. A library futtatása és a távoli hosztok használata nem része a labornak. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Review terület@Elvárt bizonyíték@Hiba esetén
+API azonosító@Fejléc és C forrás@Hasonló nevekkel való helyettesítés
+Puffer hossz@Érték és offset számítás@Számolatlan sizeof
+Visszatérési érték@Fail closed kezelés@Nyílt szöveg kiadása
+Incidensterv@Kulcsverzió és bizonyíték@Vak törlés vagy újratelepítés
+.TE
+.ps 10
+.vs 12
+.SH
+Tesztadatok és dokumentációs határ
+.PP
+A tesztadatok legyenek nyilvánosak és ártalmatlanok. A tesztkulcsokat nem szabad éles kulccsal helyettesíteni, és a tesztüzenetek ne tartalmazzanak valódi személyes vagy üzleti adatot. A snapshot verzióját és a forrásfájlok elérési útját rögzíteni kell, hogy az olvasási jegyzőkönyv reprodukálható legyen.
+.PP
+A nem futtatott C példákat kifejezetten úgy kell jelölni, hogy nem fordítottak és nem futtattak. A fordítási vagy futtatási siker állítása nélkül a forrásolvasás csak a snapshotban látható viselkedést bizonyítja. A negatív tesztek terve lehet nyitott feladat, nem teljesített eredmény. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Dokumentum elem@Kötelező jelölés
+Tesztadatok@Ártalmatlan és nyilvános
+Futtatási státusz@Nem fordítva és nem futtatva
+Forrás verzió@Snapshot azonosító és elérési út
+.TE
+.ps 10
+.vs 12
 .SH
 Biztonsági határok
 .PP
-A libsodium csökkenti a házi implementáció kockázatát, de a kulcs, a nonce és a protokoll továbbra is a mi felelősségünk. A nem futtatott példa nem bizonyít semmit; ha telepítés kell, külön engedély és fordítási teszt kell.
+A libsodium csökkenti a házi implementáció kockázatát, de a kulcs, a nonce és a protokoll továbbra is a mi felelősségünk. A nem futtatott példa nem bizonyít semmit; ha telepítés kell, külön engedély és fordítási teszt kell. A fejezet nem használ valódi kulcsot, jelszót vagy távoli hosztot.
 .PP
 :3 btw, a könyvtár biztonságos, de a használat még lehet cooked.
 .SH
 Gyakorlatok
 .TP
 1
-Melyik API ad szimmetrikus AEAD-et? Megoldás: secretbox.
+Melyik API ad szimmetrikus hitelesített titkosítást, és miért nem elég a library jelenléte a biztonsághoz?
+Megoldás: a secretbox és az AEAD API-k ilyen műveletet adnak. A kulcs egyediségét, a nonce használatát, a pufferhosszt és a protokoll hitelesítését még kezelni kell. A library név önmagában nem bizonyítja a helyes használatot.
 .TP
 2
-Miért nem elég a libsodium jelenléte? Megoldás: a kulcs és a protokoll kezelése is számít.
-.TP
-3
-Mit tegyünk, ha a példa nem fordítható? Megoldás: jelöljük nem futtatottként, és kérjünk engedélyt a telepítéshez.
+Miért hibás a secretbox visszafejtés bemeneti hosszát a pointer sizeof értéke alapján meghatározni?
+Megoldás: a sizeof pointer a pointer méretét adja, nem az üzenet vagy a titkosított adat hosszát. A helyes hossz az üzenet bájt hossza plusz a MAC mérete. A hibás hossz memóriabiztonsági és hitelesítési hibát is okozhat.
 .SH
 Összefoglaló
 .PP
-A libsodium magas szintű építőköveket ad. A biztonságos használat továbbra is tervezést igényel. :3
+A libsodium magas szintű építőköveket ad. A forrásolvasás megmutatja a pufferelrendezést és a hibaállapotokat, de a biztonságos használat továbbra is tervezést igényel. :3
