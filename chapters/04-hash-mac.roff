@@ -1,0 +1,64 @@
+.\" @section 04-hash-mac
+.NH
+4. Hash függvények, HMAC és HKDF
+.SH
+Cél és előfeltételek
+.PP
+:3 A hash nem titkosítás, hanem ujjlenyomat-készítés. A MAC pedig nem ugyanaz, csak mert mindkettő rövid kimenetet ad.
+.PP
+Előfeltétel a bitek és a moduláris aritmetika alapjai. A fejezet a SHA családot, a SHA-3-at, a BLAKE2-t, a HMAC-et és az HKDF-et építi fel.
+.SH
+Fogalmak
+.TP
+Hash függvény
+Bemenetből fix méretű ujjlenyomatot készít; ideális esetben preimage- és kolíziórezisztens.
+.TP
+HMAC
+Titkos kulccsal kombinált hash-alapú üzenethitelesítés; nem egyszerű nyers hash.
+.TP
+HKDF
+HMAC-alapú extract-and-expand kulcsszármaztatás; kulcsanyag származtatására való, nem jelszótárolásra.
+.TP
+Kolízió
+Két különböző bemenet ugyanazt a kimenetet adja; a jó hash ezt nehézzé teszi.
+.SH
+Munkált példa
+.PP
+A SHA-256 az „abc” bemenetre a következő ujjlenyomatot adja:
+.nf
+ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+.fi
+Ezt független ismert vektorként használjuk. A HMAC ugyanazt a hash-et használhatja kulcsos módon, de a kulcs és a bemenet szerepe más. Az HKDF két lépésben működik: extract a kulcsanyagot összenyomja, expand pedig a kívánt kulcsokat származtatja.
+.TS
+tab(@);
+allbox;
+l l
+l l.
+Fogalom@Jelleg
+hash@nyers ujjlenyomat
+HMAC@kulcsos hitelesítés
+HKDF@kulcsszármaztatás
+.TE
+.PP
+Fájlintegritáshoz a hash jó; jelszótároláshoz gyors hash nem jó, mert a támadó sok találgatást végezhet el gyorsan. Erre a KDF-ek kellenek.
+.SH
+Biztonsági határok
+.PP
+A MD5 és a SHA-1 csak történeti vagy migrációs példa; új rendszerben nem ajánlott. A SHA-2 és SHA-3 család különböző szerkezetei eltérő tulajdonságokkal rendelkeznek, ezért a megfelelő algoritmust és módot kell választani.
+.PP
+:3 Cooked példa: a hash és a MAC felcserélése olyan, mintha egy lakatot nyitott ajtóra tennénk.
+.SH
+Gyakorlatok
+.TP
+1
+Mi a SHA-256 üres bemenetre adott ujjlenyomata? Megoldás: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855.
+.TP
+2
+Miért nem elegendő a nyers SHA-256 egy jelszó tárolására? Megoldás: mert gyors, ezért a brutal force találgatások olcsók.
+.TP
+3
+ Mire jó az HKDF? Megoldás: kulcsanyag extract-and-expand származtatására, nem jelszó tárolására.
+.SH
+Összefoglaló
+.PP
+A hash ujjlenyomat, a HMAC hitelesítés, az HKDF pedig kulcsszármaztatás. A három fogalom nem felcserélhető. :3
