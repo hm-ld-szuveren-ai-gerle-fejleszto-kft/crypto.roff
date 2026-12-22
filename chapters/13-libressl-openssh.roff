@@ -1,0 +1,50 @@
+.\" @section 13-libressl-openssh
+.NH
+13. LibreSSL, OpenSSH és forráskód-elemzés
+.SH
+Cél és előfeltételek
+.PP
+:3 A library használata nem kötelező; a forráskódja viszont forrás lehet.
+.PP
+Előfeltétel a secretbox és a kulcskezelés fogalma. A fejezet a vendored libsodium és LibreSSL snapshot-eken alapul, nem futtatandó library-ket igényel.
+.SH
+Fogalmak
+.TP
+LibreSSL
+A portable snapshot a porting és build oldalát mutatja; nem minden algoritmusforrás ugyanabban a fában van.
+.TP
+OpenSSH
+A SSH eszközcsomagja; a könyvben protokoll- és eszközpéldaként szerepel, nem kötelező futtatása.
+.TP
+Vendored snapshot
+A libsodium és LibreSSL forrásrepók másolata a vendor/ alatti, érintetlen forrásbázis.
+.SH
+Munkált példa
+.PP
+A libsodium secretbox forrása a vendor/libsodium/src/libsodium/crypto_secretbox/crypto_secretbox_easy.c fájlban olvasható. A crypto_secretbox_easy függvény a crypto_secretbox_detached hívását végzi el a MAC blokk elkülönítésével; a crypto_secretbox_open_easy pedig a túl rövid cipher szöveget elutasítja.
+.nf
+crypto_secretbox_easy(c, m, mlen, n, k)
+    return crypto_secretbox_detached(c + MACBYTES, c, m, mlen, n, k);
+.fi
+A kódolvasás azt mutatja, hogy a MAC és a titkosított adat külön logikai réteg; a hitelesítés nem dísz. A LibreSSL portable snapshot a build és porting részleteit adja, ezért nem állítunk róla olyan algoritmusfájlt, amely nincs benne.
+.SH
+Biztonsági határok
+.PP
+A forráskód olvasása nem futtatás, de a biztonsági következtetéseket a tényleges kódrészletre alapozzuk. A library telepítése, fordítása vagy éles használata nem kötelező. A snapshot-ek upstream whitespace-hibái érintetlenek maradnak.
+.PP
+:3 Cooked példa: a forrás létezik, de a következtetés nem a fájlnévből jön.
+.SH
+Gyakorlatok
+.TP
+1
+Hol található a secretbox easy wrapper? Megoldás: vendor/libsodium/src/libsodium/crypto_secretbox/crypto_secretbox_easy.c.
+.TP
+2
+Miért nem elég a library neve a biztonsági állításhoz? Megoldás: a tényleges forrást és a használati módot is vizsgálni kell.
+.TP
+3
+Miért nem futtatjuk a library-ket? Megoldás: a feladat a forráskód-elemzés, nem a telepítés vagy build.
+.SH
+Összefoglaló
+.PP
+A vendored forráskód a bizonyíték bázisa. A library használata opcionalitás, nem kötelező lépés. :3
