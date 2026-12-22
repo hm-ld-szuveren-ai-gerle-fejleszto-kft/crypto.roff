@@ -1,0 +1,57 @@
+.\" @section 11-random-key-management
+.NH
+11. Véletlen, kulcsgenerálás és kulcskezelés
+.SH
+Cél és előfeltételek
+.PP
+:3 A kulcs akkor jó, ha nem csak véletlennek látszik, hanem valóban az.
+.PP
+Előfeltétel a valószínűség és a determinisztikus generátor fogalma. A fejezet a CSPRNG-t, a kulcs tárolását, rotációt és zeroization-t tárgyalja.
+.SH
+Fogalmak
+.TP
+CSPRNG
+Kriptográfiailag biztonságos véletlen generátor; a kimenetét nem szabad egyszerű PRNG-vel helyettesíteni.
+.TP
+Entrópiaforrás
+Az operációs rendszer vagy hardver véletlen bemenete; a seed minősége kritikus.
+.TP
+Kulcskezelés
+Generálás, tárolás, használat, rotáció, visszavonás és megsemmisítés együttese.
+.TP
+Zeroization
+A kulcsanyag törlése a memóriából; a gyakorlatban a másolatok és a swap is számítanak.
+.SH
+Munkált példa
+.PP
+A következő parancs 32 véletlen bájtot ad hexadecimális formában; a kimenet 64 hex karakter plusz egy újsor:
+.nf
+openssl rand -hex 32 | wc -c
+# várható: 65
+.fi
+A kulcsfájlt korlátozott jogokkal tároljuk:
+.nf
+chmod 600 private-key.pem
+.fi
+A kulcsrotáció és a visszavonás nem ugyanaz: a rotáció új kulcsot ad, a visszavonás a régi bizalmát szünteti meg.
+.SH
+Biztonsági határok
+.PP
+A gyenge seed, a naplózott kulcs vagy a másolatban maradt kulcs cooked. A HSM és a KMS extra védelmet adhat, de nem helyettesíti a hozzáférés-kezelést. A zeroization nem garantálja, hogy minden másolat eltűnik.
+.PP
+:3 btw, a jelszó soha ne kerüljön parancssorba vagy commitba.
+.SH
+Gyakorlatok
+.TP
+1
+Mi a különbség a PRNG és a CSPRNG között? Megoldás: a CSPRNG kriptográfiai biztonsági követelményeket is teljesít.
+.TP
+2
+Miért kell korlátozni a kulcsfájl jogait? Megoldás: hogy más felhasználó vagy folyamat ne olvashassa.
+.TP
+3
+Mikor kell kulcsot rotálni? Megoldás: kompromittálódás, lejárat, szabályzat vagy rendszeres időintervallum szerint.
+.SH
+Összefoglaló
+.PP
+A véletlen és a kulcskezelés a komplett lánc. A generálás csak az első lépés. :3
