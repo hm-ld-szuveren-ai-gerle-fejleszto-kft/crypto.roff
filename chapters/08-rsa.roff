@@ -1,0 +1,50 @@
+.\" @section 08-rsa
+.NH
+8. RSA: matematika, OAEP és PSS
+.SH
+Cél és előfeltételek
+.PP
+:3 Az RSA a nyilvános kulcsú kriptográfia klasszikusa, de a nyers művelet önmagában cooked.
+.PP
+Előfeltétel a moduláris aritmetika és az Euler-φ fogalma. A fejezet a kulcsgenerálást, a titkosítást és az aláírást külön kezeli.
+.SH
+Fogalmak
+.TP
+RSA kulcs
+A nyilvános kulcs a modulust és a nyilvános kitevőt tartalmazza; a privát kulcs a privát kitevőt.
+.TP
+OAEP
+Optimal Asymmetric Encryption Padding; titkosításhoz használt padding séma.
+.TP
+PSS
+Probabilistic Signature Scheme; aláíráshoz használt padding séma.
+.TP
+Nyers RSA
+A padding nélküli alapművelet; nem biztonságos alkalmazási mód.
+.SH
+Munkált példa
+.PP
+Játékpélda: p = 3 és q = 11, ezért n = 33 és φ(n) = 20. Ha e = 3, akkor d = 7, mert 3*7 = 21 és 21 mod 20 = 1. Üzenet m = 2 esetén a titkosított érték 2 a 3. hatványa mod 33 = 8; a visszafejtés 8 a 7. hatványa mod 33 = 2.
+.PP
+Ez a számolás csak a korrektséget mutatja. A valós RSA kulcsok nagyok, és a padding, a kulcsgenerálás, a véletlen és a használati mód is számít.
+.SH
+Biztonsági határok
+.PP
+Titkosításhoz OAEP-et, aláíráshoz PSS-t használjunk a megfelelő szabvány és library szerint. A nyers RSA, a kis modulus és a saját padding mind cooked. A RSA aláírás és a RSA titkosítás nem ugyanaz a művelet.
+.PP
+:3 btw, a „nagy szám = biztonság” nem elég; a megvalósítás is számít.
+.SH
+Gyakorlatok
+.TP
+1
+Igazolja, hogy a példa d értéke 7. Megoldás: 3*7 mod 20 = 1.
+.TP
+2
+Miért nem használunk nyers RSA-t? Megoldás: padding nélkül strukturált támadások és bizonytalanságok maradnak.
+.TP
+3
+Melyik padding kell titkosításhoz és melyik aláíráshoz? Megoldás: titkosításhoz OAEP, aláíráshoz PSS.
+.SH
+Összefoglaló
+.PP
+Az RSA matematikája egyszerű, a biztonságos használata nem az. A padding és a library a barátunk. :3
