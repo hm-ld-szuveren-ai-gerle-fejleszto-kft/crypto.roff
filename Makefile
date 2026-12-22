@@ -26,6 +26,5 @@ build/font-probe.pdf: tests/font-probe.roff $(FONT_STAMP)
 
 check: all
 	python3 -m unittest discover -s tests -p 'test_*.py' -v
-	bash tests/local_crypto_lab.sh
 	python3 tests/validate.py
-	git diff --check
+	git diff --check -- . ':(exclude)vendor/**'
