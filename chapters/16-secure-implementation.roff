@@ -1,0 +1,56 @@
+.\" @section 16-secure-implementation
+.NH
+16. Biztonságos megvalósítás és review
+.SH
+Cél és előfeltételek
+.PP
+:3 A biztonság nem utólagos ellenőrzés, hanem tervezési fegyelem.
+.PP
+Előfeltétel a threat model, a KDF, az AEAD és a kulcskezelés fogalma. A fejezet a side-channel, padding oracle, nonce hiba és review kérdéseit tárgyalja.
+.SH
+Fogalmak
+.TP
+Fail closed
+Hiba esetén ne engedj be semmit; ne folytasd biztonságosnak látszó állapottal.
+.TP
+Side-channel
+Időzítés, cache, áram vagy más mellékcsatorna, amely kulcsinformációt szivárogtathat.
+.TP
+Padding oracle
+A paddinghibák eltérő válasza lehetővé teheti a titkosított adat feltörését.
+.TP
+Review
+Független kód- és protokoll-ellenőrzés; nem ugyanaz, mint a teszt futtatása.
+.SH
+Munkált példa
+.PP
+A MAC-ellenőrzésnél ne közvetlen egyenlőséget használj, hanem konstans idejű összehasonlítást:
+.nf
+import hmac
+expected = b"test-only-expected"
+provided = b"test-only-provided"
+if not hmac.compare_digest(expected, provided):
+    raise ValueError("authentication failed")
+.fi
+A példa csak a compare_digest használatát mutatja; a valódi kulcs soha nem kerülhet a kódba. A padding oracle elkerüléséhez egységes hibakezelés és fail closed viselkedés kell.
+.SH
+Biztonsági határok
+.PP
+A biztonságos megvalósítás lépései: threat model, bevált library vagy forrás, fail closed, konstans idejű összehasonlítás ahol kell, negatív tesztek, dependency review és független audit. A nonce-újrafelhasználás és a kulcsmásolat cooked.
+.PP
+:3 Feral hiba: a kód zöld, de a modell üres.
+.SH
+Gyakorlatok
+.TP
+1
+Miért jobb a compare_digest a közvetlen egyenlőségnél? Megoldás: konstans idejű összehasonlítást ad a MAC-ellenőrzéshez.
+.TP
+2
+Mi a padding oracle? Megoldás: eltérő padding-hiba válaszok, amelyek titkosított adat feltörését segíthetik.
+.TP
+3
+Mit tegyél gyanús dependency frissítéskor? Megoldás: review, teszt és szükség esetén rollback; ne vakon frissíts.
+.SH
+Összefoglaló
+.PP
+A biztonságos megvalósítás folyamat, nem egyetlen kódrészlet. A review és a negatív tesztek a védőháló. :3
