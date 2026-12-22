@@ -1,0 +1,12 @@
+--- apps/openssl/openssl.c.orig	Tue Nov 10 21:04:12 2026
++++ apps/openssl/openssl.c	Tue Nov 10 21:05:04 2026
+@@ -345,7 +345,9 @@ BIO *bio_err = NULL;
+ static void
+ openssl_startup(void)
+ {
++#ifndef _WIN32
+ 	signal(SIGPIPE, SIG_IGN);
++#endif
+ 
+ 	SSL_library_init();
+ 	SSL_load_error_strings();
