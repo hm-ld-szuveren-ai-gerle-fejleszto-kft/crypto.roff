@@ -57,6 +57,15 @@ def check_chapter_size(name, text):
     )
 
 
+def check_content_rules(name, text):
+    check("`" not in text, f"{name}: raw Markdown backtick")
+    check("|---|" not in text, f"{name}: raw Markdown table separator")
+    check(
+        not re.search(r"\b(?:TODO|TBD|PLACEHOLDER)\b", text, re.IGNORECASE),
+        f"{name}: placeholder marker",
+    )
+
+
 def read_chapters(selected):
     master_path = ROOT / "report.roff"
     check(master_path.is_file(), "report.roff is missing")
@@ -68,6 +77,7 @@ def read_chapters(selected):
         check(path.is_file(), f"missing {path.relative_to(ROOT)}")
         text = path.read_text(encoding="utf-8")
         check_chapter_size(name, text)
+        check_content_rules(name, text)
         check(f"@section {name}" in text, f"missing section marker: {name}")
         check(f".so chapters/{name}.roff" in master, f"master does not include {name}")
         if name in INSTRUCTIONAL:
