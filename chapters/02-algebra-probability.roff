@@ -1,0 +1,55 @@
+.\" @section 02-algebra-probability
+.NH
+2. Algebra, véges testek és valószínűség
+.SH
+Cél és előfeltételek
+.PP
+:3 Most jön a matematikai izom. A csoport, a gyűrű és a test nem címkék a falon, hanem műveleti szabályok.
+.PP
+Előfeltétel az 1. fejezet moduláris aritmetikája. A vektorterek és mátrixok alapjai is elégségesek; a bizonyításokat lépésről lépésre bontjuk.
+.SH
+Fogalmak
+.TP
+Csoport
+Egy halmaz egy művelettel, identitással, inverzzel és asszociativitással. A kulcscsere és a görbe-pont műveletek csoportstruktúrát használnak.
+.TP
+Gyűrű és test
+A gyűrűben van összeadás és szorzás; a testben minden nemnulla elemnek van multiplikatív inverze. A véges test véges számú elemet tartalmaz.
+.TP
+Vektortér és mátrix
+A vektorok lineáris kombinációi adják a teret; a mátrix lineáris transzformációt ír le. A moduláris mátrixműveletek a Hill-titkosításhoz is kellenek.
+.TP
+Valószínűség és entrópia
+A valószínűség a lehetséges kimenetelek eloszlása; az entrópia a bizonytalanság mérőszáma. A determinisztikus PRNG nem ugyanaz, mint a valódi véletlen forrás.
+.SH
+Munkált példa
+.PP
+Mod 7-ben a [1,2] és [3,4] vektorok összege [4,6], mert minden koordinátát külön adunk össze és vesszük a maradékot. A [0,0] az identitás.
+.PP
+Egy egyenletesen eloszló, két bites kulcsnak négy lehetséges értéke van: 00, 01, 10, 11. Ha mindegyik egyenlően valószínű, az entrópia log2(4) = 2 bit. Ha a generátor determinisztikus, a kimenet még mindig lehet egyenletes eloszlású, de a forrás és a seed biztonsága külön kérdés.
+.nf
+# példa: négy egyenletes kimenetel
+outcomes = ["00", "01", "10", "11"]
+print(len(outcomes))  # 4
+.fi
+.SH
+Biztonsági határok
+.PP
+A valószínűségi számítás nem igazolja egy generátor biztonságát. A gyenge seed, az ismétlődő kimenet vagy a rossz entrópiaforrás még mindig cooked állapot. A véges test matematikája sem helyettesíti a paraméterek hiteles forrását.
+.PP
+:3 Feral példa: ha a véletlen csak látszik véletlennek, a kulcs is csak látszik véletlennek.
+.SH
+Gyakorlatok
+.TP
+1
+Számolja ki mod 7-ben a [2,5] + [6,3] értékét. Megoldás: [1,1], mert 8 mod 7 = 1 és 8 mod 7 = 1.
+.TP
+2
+Hány egyenletes kimenetele van egy három bites kulcsnak, és mekkora az entrópia? Megoldás: 8 kimenetel, 3 bit.
+.TP
+3
+Miért nem elég egy PRNG-t „random”-nak nevezni? Megoldás: a seed, az állapot és a forrás biztonsága is számít.
+.SH
+Összefoglaló
+.PP
+A csoportok és testek adják a nyilvános kulcsú matematika struktúráját; a valószínűség pedig a kulcsok és noncek minőségét magyarázza. :3
