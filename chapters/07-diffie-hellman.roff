@@ -4,47 +4,328 @@
 .SH
 Cél és előfeltételek
 .PP
-:3 Két fél nyilvános csatornán úgy állapodik meg közös titokban, hogy senki sem látja a privát kulcsokat.
+:3 Két fél nyilvános csatornán úgy állapodik meg közös titokban, hogy senki sem látja a privát kulcsokat. A nyilvános csere önmagában még nem ad bizalmat; cooked.
 .PP
-Előfeltétel a moduláris hatványozás és a diszkrét logaritmus fogalma. A fejezet a véges testbeli DH-t, az ECDH-t és a MITM-problémát tárgyalja.
+Előfeltétel a moduláris hatványozás, a diszkrét logaritmus és a moduláris inverz fogalma. A fejezet a véges testbeli Diffie–Hellman-t, az ECDH-t és a MITM-problémát tárgyalja. A cél nem az, hogy egy kis számolási példát éles paraméternek tekintsünk, hanem hogy megértsük a kulcscsere lépéseit és a hitelesítés hiányának következményét.
+.PP
+A Diffie–Hellman protokoll két nyilvános értéket cserél, majd mindkét fél ugyanazt a közös titkot számolja. A privát kitevők nem utaznak a hálózaton. A protokoll ezért nem titkosítja közvetlenül az üzeneteket, hanem egy közös származtatási alapot ad, amelyből később kulcsokat lehet létrehozni.
+.PP
+A fejezet laboratóriumi számolásokat használ. A p = 23 és g = 5 értékek kizárólag a mechanikát mutatják; nem biztonságos paraméterek. Nincs benne valódi privát kulcs, távoli gazdagép vagy éles kulcskezelési parancs. A véletlen és a hitelesítés szerepét külön kell kezelni. :3
 .SH
 Fogalmak
 .TP
 Diszkrét logaritmus
 Adott bázis mellett azt keresi, melyik kitevő ad egy adott eredményt; a nehézség a biztonság alapja.
 .TP
-Finit testbeli DH
+Véges testbeli DH
 A felek privát kitevőket választanak, nyilvános értékeket cserélnek, majd ugyanazt a közös titkot számolják.
+.TP
+Privát kitevő
+A saját kulcs titkos része; nem szabad nyilvánossá tenni vagy naplózni.
+.TP
+Nyilvános érték
+A privát kitevőből számolt érték, amelyet a másik félnek szabad átadni.
+.TP
+Közös titok
+A két fél által ugyanúgy kiszámolt érték, amelyből a későbbi kulcsokat származtatják.
 .TP
 Efemér kulcs
 Csak egy munkamenetre él; a későbbi kulcsokat nem teszi kiszámíthatóvá a korábbi forgalom.
 .TP
 MITM
 Aktív közbeavatkozó, aki mindkét oldallal külön kulcsot cserélhet, ha nincs hitelesítés.
+.TP
+Hitelesítés
+A nyilvános értékek eredetének és összefüggésének ellenőrzése; a DH önmagában ezt nem adja.
+.TP
+HKDF
+A közös titokból kulcsokat származtató eljárás kontextus és kulcscél megadásával.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Elem@Szerep@Biztonsági kérdés
+Privát kitevő@Titkos bemenet@Véletlen és tárolás
+Nyilvános érték@Nyilvános csere@Eredet és hitelesítés
+Közös titok@Kulcsszármaztatás alapja@Ne használjuk nyersen
+Efemér kulcs@Munkameneti frissesség@Korábbi kulcsok védelme
+.TE
+.ps 10
+.vs 12
+.SH
+A moduláris hatványozás és a csoport
+.PP
+A moduláris hatványozás a g^a mod p műveletet jelenti. Az eredmény egy véges testbeli elem, nem egy korlátlanul növekvő szám. A diszkrét logaritmus kérdése fordított: ha ismerjük g és g^a mod p értékét, nehéz megtalálni a privát kitevőt. A protokoll biztonsága erre a nehézségre épül.
+.PP
+A véges testbeli DH-nél a csoport elemei a modulushoz tartozó maradékok. A görbealapú DH-nél, azaz az ECDH-nál, a csoport elemei elliptikus görbe pontok. A művelet ugyanazon az elven alapul, de a pontok összeadása és a paraméterek mások. A két esetet nem szabad keverni.
+.PP
+A statikus kulcs hosszú ideig ugyanaz maradhat, míg az efemér kulcs csak egy munkamenetre érvényes. Az efemér kulcsok előnye a forward secrecy: ha a későbbiekben a statikus privát kulcs kiszivárog, a korábbi efemér munkamenetek közös titkai nem automatikusan rekonstruálhatók. A végponti másolatok és a naplók azonban külön kockázatot jelentenek.
 .SH
 Munkált példa
 .PP
-Játékpélda: p = 23 és g = 5. Alice privát kitevője 6, így a nyilvános értéke 5 a 6. hatványa mod 23 = 8. Bob privát kitevője 15, így a nyilvános értéke 5 a 15. hatványa mod 23 = 19. Mindketten a másik nyilvános értékéből számolnak: 8 a 15. hatványa mod 23 = 2 és 19 a 6. hatványa mod 23 = 2. A közös titok 2.
+Játékpélda: p = 23 és g = 5. Alice privát kitevője a = 6, így a nyilvános értéke A = g a mod p = 5 a 6. hatványa mod 23 = 8. Bob privát kitevője b = 15, így a nyilvános értéke B = g b mod p = 5 a 15. hatványa mod 23 = 19.
 .PP
-Ez csak a mechanikát mutatja. A valós rendszerben nagy paraméterek, hitelesítés és efemér kulcsok kellenek; a kis számok nem biztonságosak.
+Alice a B értékből számolja a közös titkot: s = B a mod p = 19 a 6. hatványa mod 23 = 2. Bob az A értékből számolja: s = A b mod p = 8 a 15. hatványa mod 23 = 2. Mindkét oldal ugyanazt az eredményt kapja, mert a hatványozás sorrendje nem változtatja meg a csoportművelet eredményét.
+.PP
+A számolást lépésenként is ellenőrizhetjük. Alice számára 5 a második hatványa mod 23 = 2, a negyedik hatvány pedig 2 a négyzete mod 23 = 4. Így 5 a hatodik hatványa = 5 a negyediken szorozva 5 a másodikkal = 4 szorozva 2 = 8 mod 23. Bob számára a megfelelő bontás a tizenötödik kitevőt nyolcadik, negyedik, második és első hatványok szorzatára adja.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Fél@Privát kitevő@Nyilvános érték
+Alice@6@5 a 6. hatványa mod 23 = 8
+Bob@15@5 a 15. hatványa mod 23 = 19
+.TE
+.ps 10
+.vs 12
+.PP
+Bob nyilvános értéke a korábbi számolás szerint 19. A közös titok mindkét oldalon 2. Ez a kis modulus lehetővé teszi a kézi ellenőrzést, de egy támadó számára is könnyű lenne az összes privát kitevőt megtalálni. A laboratóriumi eredmény tehát nem biztonságos kulcs; csak a protokoll algebrai szerkezetét illusztrálja.
+.PP
+A valós rendszerben nagy, szabványos paraméterek kellenek. A privát kitevőket megbízható véletlenszámmal kell generálni, és a nyilvános értékeket hitelesített csatornán kell cserélni. A közös titkot nem szabad közvetlenül AES-kulcsként használni. Először egy HKDF-lépésben kell származtatni, a munkamenet azonosítóját, a protokoll verzióját és a felek azonosítóit is bevonva.
+.nf
+Alice_private = véletlenszerű_privát_kitevő
+Alice_public = g az Alice_private hatványán mod p
+Bob_public = a másik fél nyilvános értéke
+shared = Bob_public az Alice_private hatványán mod p
+session_key = HKDF(shared, salt, info, kulcscél és kontextus)
+.fi
+.PP
+A vázlat nem futtatható kriptográfiai implementáció. A valódi számolást auditált library-nek kell elvégeznie, és a privát kitevőt a munkamenet után törölni kell. A HKDF info mezője legyen egyértelmű, hogy a kulcs ne legyen felcserélhető egy másik protokoll kulcsával.
+.SH
+A protokoll lépései és a MITM
+.PP
+A normál lefolyás öt lépése: a felek megegyeznek a csoportparaméterekben, generálnak privát kitevőket, kicserélik a nyilvános értékeket, kiszámolják a közös titkot, majd kulcsokat származtatnak és megerősítik egymást. Ha bármelyik lépésben a paraméter vagy a nyilvános érték cserélhető, a protokoll nem véd az aktív támadás ellen.
+.PP
+Egy MITM-támadásnál Eve elfogja Alice nyilvános értékét, és Bobnak saját nyilvános értékét küldi. Bob felé Eve úgy viselkedik, mintha Alice lenne; Alice felé pedig saját értékét küldi. Alice így Eve-vel, Bob pedig Eve-vel állapodik meg közös titokban. A két fél között nincs közös titok, de mindketten azt hiszik, hogy egymással beszélnek.
+.PP
+A védelem a nyilvános értékek hitelesítése. Lehet statikus, aláírt nyilvános kulcs, tanúsítvány vagy egy korábban hitelesített munkamenet. Az efemér DH önmagában friss kulcsot ad, de nem azonosítja a felet. A hitelesítésnek a teljes protokoll-transzkripthez kell kötnie a nyilvános értékeket, különben egy támadó egyes lépéseket kicserélhet.
+.PP
+A kulcs megerősítése azt ellenőrzi, hogy a felek valóban ugyanazt a közös titkot és kontextust számolták. Ez nem helyettesíti a felek azonosítását. A transzkriptben szerepeljen a protokoll neve, a verzió, a csoportparaméter, mindkét nyilvános érték és a munkamenet azonosítója. A HKDF info mezőjében ezeket egyértelműen kell kódolni.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Protokoll lépés@Mit ellenőrizünk?
+Paraméteregyeztetés@Szabványos csoport és verzió
+Nyilvános kulcs csere@Eredet és érvényesség
+Közös titok számolása@Helyes bemenetek és all-zero ellenőrzés
+Kulcsszármaztatás@Kontextus és kulcscél
+Kulcs megerősítése@Ugyanaz a transzkript mindkét oldalon
+.TE
+.ps 10
+.vs 12
+.SH
+ECDH, X25519 és a kulcsszármaztatás
+.PP
+Az ECDH az elliptikus görbék csoportját használja a diszkrét logaritmus helyett. A privát kulcs egy szám, a nyilvános kulcs pedig egy görbe pont. A közös pont x koordinátájából vagy egy szabványos kódolásából származtatják a későbbi kulcsot. A matematikai elv hasonló, de a paraméterek és a megvalósítás nem cserélhetők fel a véges testbeli DH-vel.
+.PP
+Az X25519 egy szabványos kulcscsere-eljárás Montgomery-görbén. A kulcsok és a nyilvános értékek fix méretűek, és a library kezeli a klampinget és a kódolást. A közös titok kinyerése után még mindig szükség van HKDF-re és protokollkontextusra. Az X25519 nem aláírási algoritmus, és nem helyettesíti az Ed25519-t.
+.PP
+A nyilvános értékek validálása különösen fontos görbék esetén. A rossz pont, a kis alacsony rendű csoportba tartozó elem vagy egy csonkított érték kiszivárogtathatja a privát kulcsot. A library-nek ellenőriznie kell a bemenetet, és a nullás vagy érvénytelen közös titkot el kell utasítani. A saját görbe vagy saját paraméter választása cooked.
+.PP
+A HKDF két lépésből áll: először kinyeri a bemeneti titokból a kulcsanyagot, majd több célzott kulcsot bővít. A salt és az info értelmezése a használt séma szerint történik. A kulcscél lehet titkosítás, hitelesítés vagy kulcs megerősítés; ezeket ne keverjük össze. A nyers DH eredmény nem alkalmas közvetlen kulcsnak.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Eszköz@Mit ad@Mit nem ad
+Véges testbeli DH@Moduláris hatványozáson alapuló csere@Hitelesítést vagy kész kulcsot
+ECDH@Görbecsoporton alapuló csere@Automatikus paramétervalidálást
+X25519@Szabványos kulcscserét@Aláírást vagy HKDF-et
+HKDF@Kulcsszármaztatást kontextussal@Jó véletlent vagy hitelesítést
+.TE
+.ps 10
+.vs 12
+.SH
+Megvalósítás, paraméterek és FIPS
+.PP
+A valódi implementációnak szabványos csoportot vagy görbét kell használnia. A kis orderejú aldomének, az érvénytelen pontok és a cofactor hiányos kezelése komoly kockázat. A privát műveletekhez konstans idejű és side-channel ellenálló megvalósítás kell. A nyilvános műveletek gyorsak lehetnek, de a privát kitevő nem okozhat szivárgást időzítésen vagy cache-en keresztül.
+.PP
+A kulcsok tárolásánál külön kell kezelni a statikus és az efemér kulcsokat. A statikus kulcsot védett kulcstárban lehet tartani, az efemér privát értéket pedig a munkamenet végén törölni kell. A nyilvános értékek és a transzkript naplózhatóak lehetnek, de a privát kitevő és a közös titok nem. A kulcsrotációkor a régi munkamenetek kulcsait külön kell kezelni.
+.PP
+A FIPS-környezetben a DH kulcsbeállításhoz a megfelelő NIST útmutatást és engedélyezett csoportokat kell használni. A FIPS 140-3 modulhitelesítés nem azt jelenti, hogy minden DH paraméter vagy library automatikusan jóváhagyott. Az X25519 széles körben szabványos, de nem lesz automatikusan FIPS-algoritmus; ha kötelező a jóváhagyott algoritmus, azt kell választani. :3
+.PP
+A review során ellenőrizni kell a véletlenszám-generátort, a csoport azonosítóját, a nyilvános kulcs validálását, a HKDF kontextusát és a hibakezelést. A tesztadatok legyenek nyilvánosak és ártalmatlanok. Nem szabad éles privát kulcsot vagy valódi szervert használni a demonstrációhoz.
+.SH
+A moduláris hatványozás részletes ellenőrzése
+.PP
+A kis p = 23 példában a hatványozást modulárisan kell csökkenteni, hogy a számok kezelhetőek maradjanak. Alice esetében a kitevő 6-ot kettes hatványok összegére bontjuk: 6 = 4 + 2. Először 5 a második hatványa mod 23 = 2, majd 5 a negyedik hatványa = 2 a négyzete mod 23 = 4. Végül 5 a hatodik hatványa = 4 szorozva 2 = 8 mod 23. Ezért Alice nyilvános értéke 8.
+.PP
+Bob esetében 15 = 8 + 4 + 2 + 1. A megfelelő hatványok: 5 az elsőn = 5, 5 a másodikon = 2, 5 a negyediken = 4, 5 a nyolcadikon = 16. A szorzat modulárisan: 16 szorozva 4 = 64, ami mod 23 = 18; 18 szorozva 2 = 36, ami mod 23 = 13; 13 szorozva 5 = 65, ami mod 23 = 19. Bob nyilvános értéke tehát 19.
+.PP
+A közös titok Alice oldalán a 19 a 6. hatványa. Mivel 19 a második hatványa mod 23 = 16, a negyedik hatvány = 16 a négyzete mod 23 = 3. A hatodik hatvány = 3 szorozva 16 = 48, ami mod 23 = 2. Bob oldalán a 8 a 15. hatványa: 8 a második hatványa mod 23 = 18, a negyedik = 18 a négyzete mod 23 = 2, a nyolcadik = 2 a négyzete mod 23 = 4. A tizenötödik kitevő bontása adja 4 szorozva 2 szorozva 18 szorozva 8 = 2 mod 23.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Számolás@Részeredmény@Moduláris eredmény
+5 a 2. hatványa@25@2
+5 a 4. hatványa@2 a négyzete@4
+5 a 15. hatványa@16, 4, 2, 5 szorzata@19
+19 a 6. hatványa@3 szorozva 16@2
+8 a 15. hatványa@4, 2, 18, 8 szorzata@2
+.TE
+.ps 10
+.vs 12
+.PP
+A moduláris csökkentés nem biztonsági intézkedés, hanem számolási eszköz. A valódi modulusok sokkal nagyobbak, és a hatványozást nem szabad saját kóddal megvalósítani. A példa azt mutatja meg, miért kapnak a felek ugyanazt az eredményt, nem azt, hogy a kis modulus biztonságos lenne. :3
+.SH
+A MITM transzkript és a hitelesítés részletei
+.PP
+A normál transzkriptben Alice és Bob ugyanazt a csoportparamétert, ugyanazt a protokoll verziót és két nyilvános értéket lát. A MITM esetén azonban Alice transzkriptje Alice és Eve értékeit tartalmazza, Bob transzkriptje pedig Bob és Eve értékeit. Eve két külön közös titkot ismer, de Alice és Bob közös titkát nem. Ha a felek ezt nem ellenőrzik, mindketten azt hiszik, hogy egy közös munkamenetük van.
+.PP
+A hitelesítésnek a teljes transzkriptet kell kötnie. Egy aláírás vagy tanúsítvány önmagában nem elég, ha a nyilvános DH értékeket nem kötik hozzá. A transzkript hash-értékét bele kell foglalni az aláírásba vagy egy hitelesített kulcscsere üzenetbe. Így a támadó nem cserélheti ki egyetlen lépést anélkül, hogy az aláírás érvénytelenné váljon.
+.PP
+A downgrade támadásnál a támadó megpróbálja rávenni a feleket egy gyengébb paraméterre vagy protokoll verzióra. A verzió és a csoport azonosítója ezért legyen a hitelesített transzkript része. A fejlettebb verzió választása nem elegendő, ha a felek nem ellenőrzik, hogy mindketten ugyanazt támogatják. A biztonsági politika legyen fail closed.
+.PP
+A kulcs megerősítése egy külön üzenet vagy tag segítségével bizonyítja, hogy a felek ugyanazt a közös titkot és kontextust számolták. Ez nem azonos a nyilvános kulcs hitelesítésével. A kettő együtt adja a védelmet: az egyik a kulcs anyagát, a másik a felek identitását köti össze. A replay elleni sorozatszám és a munkamenet azonosító is a transzkripthez tartozik.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Transzkript elem@Hitelesítéshez szükséges szerepe
+Csoport azonosítója@A gyengébb paraméter kizárása
+Protokoll verziója@A downgrade elutasítása
+Alice nyilvános értéke@A transzkript egyik lába
+Bob nyilvános értéke@A transzkript másik lába
+Kulcs megerősítés@A közös állapot ellenőrzése
+.TE
+.ps 10
+.vs 12
+.SH
+Paraméterválasztás, validálás és side-channel
+.PP
+A véges testbeli DH-nél szabványos, elég nagy modulus és megfelelő aldomén kell. A P-256 és más szabványos elliptikus görbék előre meghatározott paraméterekkel rendelkeznek. Az X25519 fix műveleti paramétereket ad. A saját görbe vagy a saját modulus választása nem biztonságosabb attól, mert rugalmasabbnak tűnik; cooked.
+.PP
+A nyilvános értékek validálása megakadályozza a kis alcsoportok és az érvénytelen pontok alapú támadásokat. A library-nek ellenőriznie kell a pont kanonikus kódolását, a görbe egyenletét és a csoport rendjét, ahol ez releváns. A nullás vagy érvénytelen közös titkot el kell utasítani. A cofactor kezelését a szabványos eljárásnak kell elvégeznie.
+.PP
+A privát kitevő műveletei side-channel kockázatot jelentenek. Az időzítés, a cache, az áramfogyasztás vagy a hibaüzenetek különbségei információt adhatnak. A megvalósításnak konstans idejű és side-channel ellenálló műveleteket kell használnia, ahol a library ezt biztosítja. A felhasználói kód ne mérje a privát műveletet és ne írja ki a köztes értékeket.
+.PP
+A véletlenszám-generátor hibája a privát kitevőt is kiszámíthatóvá teheti. A generátort külön kell tesztelni, és a kulcsot véletlenül sem szabad ismételni. A privát értéket a munkamenet után törölni kell, és a naplókban csak a nyilvános metaadat szerepelhet. A kulcsrotáció és a helyreállítás nem írhatja felül a korábbi transzkript hitelesítését.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Ellenőrzés@Hiba esetén
+Szabványos csoport azonosító@Elutasítás és új paraméteregyeztetés
+Nyilvános érték validálása@Elutasítás nyílt kulcs nélkül
+All-zero közös titok@Elutasítás kulcs kiadása nélkül
+Konstans idejű művelet@Side-channel review
+Véletlen és kulcstörlés@Generátor és állapot ellenőrzése
+.TE
+.ps 10
+.vs 12
+.PP
+A tesztmátrixnak tartalmaznia kell a helyes, a rossz, a csonkított és az újraindulás utáni állapotokat. A pozitív példa csak azt mutatja, hogy a protokoll működik; a negatív példák mutatják meg, hol lehet cooked a megvalósítás. A FIPS-es környezetben a modul és az algoritmus státuszát külön kell dokumentálni.
+.SH
+A kulcsszármaztatás és a munkamenet kulcsai
+.PP
+A Diffie–Hellman közös titka még nem végső kulcs. A nyers érték struktúrált lehet, és a feleknek különböző célokra több kulcsra van szükségük. A HKDF első lépése kinyeri a titokból a kulcsanyagot, a második lépése pedig célzott kulcsokat bővít. A salt és az info értékei a protokoll kontextusát írják le; ezeket nem szabad véletlenszerűen cserélgetni.
+.PP
+Egy munkamenetben külön jelölhető a titkosítási kulcs, a hitelesítési kulcs és a kulcs megerősítő kulcs. A kulcscél neve legyen egyértelmű, például egy protokoll verzió és egy munkamenet azonosító mellett. Ha ugyanazt a bájtfolyamot használjuk mindhárom célra, egy protokollhiba átléphet az egyik műveletből a másikba. A kulcsszármaztatás ezért nem pusztán formális lépés.
+.PP
+A kulcs megerősítése a transzkript hash-értékét is bevonhatja. Így a felek nemcsak ugyanazt a közös titkot, hanem ugyanazt a csoportot, ugyanazt a verziót és ugyanazt a nyilvános értékeket is ellenőrzik. A kulcs megerősítése nem helyettesíti a nyilvános kulcs hitelesítését; a két mechanizmus külön kérdést válaszol meg.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Származtatott érték@Bemenet@Felhasználás
+Titkosítási kulcs@Közös titok és titkosítási kulcscél@AEAD vagy más titkosítás
+Hitelesítési kulcs@Közös titok és hitelesítési kulcscél@MAC vagy kulcs megerősítés
+Munkamenet azonosító@Transzkript és protokoll verzió@A replay és a kulcsverzió kezelése
+.TE
+.ps 10
+.vs 12
+.PP
+A HKDF kimenete nem teszi hitelessé a feleket. Egy támadó továbbra is próbálkozhat a nyilvános értékek cseréjével, ha nincs aláírás vagy más hitelesítés. A kulcsszármaztatás csak azt biztosítja, hogy a közös titokból célzott kulcsok legyenek. A hitelesítés és a kulcsszármaztatás együtt működik.
+.SH
+Tesztforgatókönyvek és üzemeltetési reakciók
+.PP
+A következő forgatókönyvek azt mutatják meg, mi történik, ha valamelyik lépés sérül. A tesztekben csak tesztkulcsokat és tesztparamétereket használjunk. A várt eredmény ne egy sikeres üzenet legyen, hanem egy zárt hiba vagy egy jól dokumentált protokollhiba.
+.TP
+Aktív MITM
+A feleknek el kell utasítaniuk a nem hitelesített transzkriptet. Ha a nyilvános értékek cserélhetők, a protokoll nem tekinthető biztonságosnak.
+.TP
+Replay
+A már feldolgozott munkamenet üzenetét a sorozatszám vagy a munkamenet azonosító el kell utasítania.
+.TP
+Downgrade
+A gyengébb csoport vagy protokoll verzió nem engedélyezhető, ha a politika ezt tiltja.
+.TP
+Érvénytelen nyilvános pont
+A bemenetet el kell utasítani, és a közös titkot nem szabad kiadni.
+.TP
+Véletlenszám-hiba
+A kulcsgenerálást le kell állítani; nem szabad ismétlődő privát kitevőt használni.
+.TP
+Side-channel gyanú
+A privát műveletet review alá kell vonni, és a naplókban nem szabad kulcsanyagot rögzíteni.
+.PP
+A helyreállításkor meg kell határozni, hogy mely munkamenetek érintettek. A régi transzkripteket meg kell őrizni a kulcsverzió miatt, de a privát értékeket nem szabad visszaállítani. Ha egy statikus kulcs kompromittálódik, az új efemér munkameneteket új kulcsokkal kell létrehozni. A forward secrecy csak akkor működik, ha a korábbi efemér privát értékek tényleg törlődtek.
+.PP
+A review kérdése egyszerű: hol van a bizalom határa? A csoportparaméter hol van rögzítve? A nyilvános értéket ki hitelesíti? A transzkript mely részei vannak aláírva? A közös titok hol származik kulcsokká? Ha egy kérdésre nincs válasz, a rendszer még nem kész. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Kérdés@Mit jelentsen a válasz
+Csoport hitelesítve@Szabványos azonosító és verzió
+Felek hitelesítve@Aláírás vagy más azonosítás
+Kulcs szétválasztva@Cél szerint külön kulcsok
+Állapot ellenőrizve@Replay és downgrade védelem
+Hiba zárt@Nyílt kulcs vagy nyílt szöveg nélkül
+.TE
+.ps 10
+.vs 12
+.SH
+A kulcscsere hibáinak diagnosztikája
+.PP
+Ha a két fél különböző kulcsot számol, először nem az algoritmust kell cserélni, hanem a transzkriptet kell összehasonlítani. Ellenőrizni kell a csoport azonosítóját, a protokoll verzióját, a nyilvános értékeket és a kulcs verzióját. A hibás sorrend vagy a különböző kódolás ugyanúgy okozhat eltérést, mint egy támadás. A diagnosztika nem írhatja ki a privát kitevőt vagy a közös titkot.
+.PP
+A kulcs megerősítésének hibája azt jelezheti, hogy a felek nem ugyanazt a kontextust használják. Lehet, hogy az egyik oldal régi verziót, a másik új verziót támogat. Lehet, hogy a transzkriptben más a sorrend, vagy az egyik oldal egy másik csoportot választott. A hibaüzenetnek általánosnak kell maradnia, de a belső naplóban a verzióazonosítók szerepelhetnek.
+.PP
+A replay és a downgrade külön kategória. A replaynél egy érvényes üzenet ismét megjelenik; a downgrade-nél a felek egy gyengébb paraméterre állnak át. Mindkettőt protokoll szinten kell kezelni, mert egy jó kriptográfiai library sem tudja automatikusan eldönteni, hogy melyik munkamenet a régi vagy a gyengébb. A sorozatszám, a verzió és a hitelesített transzkript együtt adja a védelmet.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Tünet@Lehetséges ok@Ellenőrizendő érték
+Különböző kulcsok@Transzkript eltérés@Csoport és verzió
+Kulcs megerősítés hibája@Kontextus eltérés@Transzkript hash
+Ismétlődő üzenet@Replay@Sorozatszám
+Gyengébb paraméter@Downgrade@Hitelesített politika
+.TE
+.ps 10
+.vs 12
+.PP
+A diagnosztika során a tesztadatok legyenek ártalmatlanok. Nem szabad éles privát kulcsot vagy valódi üzenetet kiírni. A kulcsanyagát csak a library és a kulcskezelő rendszer láthatja; a review a folyamatot és a hibakezelést ellenőrzi. :3
 .SH
 Biztonsági határok
 .PP
-A nyilvános csere önmagában nem hitelesít. Aktív MITM nélkül is szükség van azonosításra, különben Eve mindkét oldalt becsaphatja. Az ECDH és az X25519 a görbealapú változat; a kulcsszármaztatáshoz HKDF-et használjunk.
+A nyilvános csere önmagában nem hitelesít. Aktív MITM nélkül is szükség van azonosításra, különben Eve mindkét oldalt becsaphatja. Az ECDH és az X25519 a görbealapú változat; a kulcsszármaztatáshoz HKDF-et használjunk. A nyers közös titok közvetlen kulcshasználata cooked.
 .PP
-:3 Real talk: a „nyilvános” kulcs nem jelenti azt, hogy hiteles.
+A kis p = 23 példagrupp csak oktatási célokra való. A saját csoport, a kis alcsoportok és az ellenőrizetlen nyilvános pontok veszélyesek. Az efemér kulcsok önmagukban nem adnak hitelesítést, és a statikus kulcs kompromittálódása sem teszi automatikusan biztonságossá a régi munkameneteket, ha a privát értékek vagy a naplók megmaradtak.
+.PP
+:3 Real talk: a „nyilvános” kulcs nem jelenti azt, hogy hiteles. A protokoll akkor biztonságos, ha a csoport, a hitelesítés, a kulcsszármaztatás és a megvalósítás együtt áll.
 .SH
 Gyakorlatok
 .TP
 1
-Számolja ki a példa Alice nyilvános értékét, ha a privát kitevő 6. Megoldás: 8.
+Számolja ki a példa Alice és Bob nyilvános értékét, majd mindkét fél közös titkát. Megoldás: Alice számára A = 5 a 6. hatványa mod 23 = 8. Bob számára B = 5 a 15. hatványa mod 23 = 19. Alice a 19 a 6. hatványát, Bob a 8 a 15. hatványát számolja; mindkettő eredménye 2 mod 23. A kis paraméterek miatt ez csak mechanikai példa.
 .TP
 2
-Miért nem elég a DH hitelesítés nélkül? Megoldás: aktív közbeavatkozó kulcsot cserélhet mindkét féllel.
-.TP
-3
-Miért használunk efemér kulcsokat? Megoldás: hogy egy későbbi kulcskompromittálódás ne tegye kiszámíthatóvá a korábbi forgalmat.
+Miért nem elég a Diffie–Hellman hitelesítés nélkül, és milyen lépések kellenek a védelemhez? Megoldás: egy aktív MITM mindkét féllel külön kulcsot cserélhet. Szükség van hitelesített nyilvános értékekre vagy aláírt transzkriptre, efemér kulcsokra, HKDF-alapú kulcsszármaztatásra és kulcs megerősítésre. A nyilvános érték önmagában nem bizonyítja a küldő kilétét.
 .SH
 Összefoglaló
 .PP
-A DH kulcscserét ad, nem automatikus bizalmat. A hitelesítés és a kulcsszármaztatás a következő lépés. :3
+A DH kulcscserét ad, nem automatikus bizalmat. A diszkrét logaritmus nehézsége a titok alapja, a hitelesítés pedig a MITM elleni védelem. Az efemér kulcsok frissességet adnak, a HKDF pedig célzott kulcsokat származtat. :3 A csoportparaméter, a hitelesítés és a megvalósítás együtt számít.
