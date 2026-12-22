@@ -1,0 +1,49 @@
+.\" @section 17-capstone
+.NH
+17. Capstone: forráskód-alapú biztonságos eszközterv
+.SH
+Cél és előfeltételek
+.PP
+:3 A capstone nem library-bemutató, hanem biztonsági tervezési feladat.
+.PP
+Előfeltétel a threat model, az AEAD, a kulcskezelés és a forráskód-olvasás. A library használata nem kötelező; a vendored forráskód a referencia.
+.SH
+Fogalmak
+.TP
+Fájlformátum
+A magic, verzió, nonce, ciphertext és tag mezők explicit struktúrája.
+.TP
+Encrypt-then-MAC
+Először titkosítás, utána hitelesítés; a verziónak megfelelő AEAD is elfogadható.
+.TP
+Negatív teszt
+Csonkított, módosított, rossz kulcsú és visszajátszott bemenet elutasítása.
+.SH
+Munkált példa
+.PP
+A vendor/libsodium/src/libsodium/crypto_secretbox/crypto_secretbox_easy.c forrásból látszik, hogy a MAC és a ciphertext logikai rétege elkülönül. Ebből a capstone-terv: definiáld a fájlfejlécet, generálj egyedi noncét, használj bevált AEAD-api-t, és csak ezután írd ki a tag-et.
+.PP
+A tervezési lépések: threat model, formátumspecifikáció, kulcs- és nonce-kezelés, AEAD vagy encrypt-then-MAC, fail closed visszafejtés, negatív tesztek és review. A library futtatása nem része az elfogadásnak; a forráskód-elemzés és a tesztterv a deliverable.
+.PP
+Tesztmátrix: módosított bájt → elutasítás; csonkított fájl → elutasítás; rossz kulcs → elutasítás; azonos nonce újrahasználata → tilos; jogos visszafejtés → sikeres.
+.SH
+Biztonsági határok
+.PP
+Ne írj házi AES-, RSA- vagy protokollprimitívet. A valódi kulcsok és jelszavak tiltottak; a távoli host nem része a labornak. Ha libsodiumot vagy más library-t mégis használni akarsz, külön engedély és fordítási teszt kell.
+.PP
+:3 btw, a terv akkor jó, ha a hibák is tudatosan vannak kezelve.
+.SH
+Gyakorlatok
+.TP
+1
+Miért kell a nonce-t a fájlfejlécbe írni? Megoldás: a visszafejtéshez szükséges, de egyedisége és frissessége továbbra is kötelező.
+.TP
+2
+Miért kell negatív teszt a csonkított fájlra? Megoldás: hogy a rövid bemenet ne okozzon elfogadást vagy crasheszerű viselkedést.
+.TP
+3
+Milyen bővítés kell Argon2idhez vagy libsodiumhoz? Megoldás: külön függőség-engedély, forrásreview és futtatási teszt.
+.SH
+Összefoglaló
+.PP
+A capstone forráskód-alapú tervezés és tesztmátrix. A library használata opcionalitás; a biztonsági döntések kötelezők. :3
