@@ -34,6 +34,113 @@ if not hmac.compare_digest(expected, provided):
 .fi
 A példa csak a compare_digest használatát mutatja; a valódi kulcs soha nem kerülhet a kódba. A padding oracle elkerüléséhez egységes hibakezelés és fail closed viselkedés kell.
 .SH
+A biztonságos kódolás alapjai
+.PP
+A biztonságos megvalósítás nem egyetlen függvényhívás. A bemeneteket, a kulcsokat, a hibakezelést és a naplókat is ugyanazzal a modellel kell kezelni, mint a kriptográfiai műveletet. A kód akkor is hibás lehet, ha a használt algoritmus szabványos. A review ezért a teljes adatáramlást követi: honnan jön a bemenet, hol keletkezik a kulcs, ki olvashatja az eredményt és mi történik hibánál.
+.PP
+A fail closed elv azt jelenti, hogy egy hitelesítési hiba nem válhat automatikusan nyílt vagy kevésbé biztonságos üzemmóddá. A felhasználói visszajelzés lehet egységes, a napló viszont az eseményt és a munkamenet azonosítóját rögzítheti. A kulcs, a teljes hitelesítő vagy a nyílt szöveg nem kerülhet a naplóba. A hiba részletei nem adhatnak oracle-t a támadónak.
+.PP
+A bemeneti validáció nem helyettesíti a kriptográfiát. A hossz, a kódolás és a formátum ellenőrzése megakadályozza a csonkításokat és a típusfélreértéseket, de a rossz kulcs vagy a módosított adat továbbra is hitelesítési hibát okozhat. A validáció és a hitelesítés külön lépések; mindkettőre szükség van.
+.SH
+Időzítési és cache mellékcsatornák
+.PP
+A side-channel nem csak az időzítés. A cache, az áramfogyasztás, a késleltetés és a memória-hozzáférés mintázata is információt adhat. A konstans idejű összehasonlítás segít a MAC-ellenőrzésnél, de nem old meg minden mellékcsatornát. A szerveroldali és kliensoldali környezetet külön kell értékelni.
+.PP
+A kulcsfüggő elágazások és korai kilépések kerülendők, ahol a támadó megfigyelheti a futást. A konstans idejű kódolás nem azt jelenti, hogy minden művelet pontosan ugyanannyi időt vesz igénybe a különböző hardvereken; azt jelenti, hogy a kód nem szivárogtatja szándékosan a titok részleteit. A mérés és a teszt még szükséges.
+.PP
+A naplók és hibajelzések is mellékcsatornát adhatnak. Ha egy hibaüzenet eltér attól függően, hogy a kulcs, az üzenet vagy a hitelesítő rossz, a támadó következtethet. A biztonságos megvalósítás egységes külső hibát és részletes belső auditot használ, de a belső audit sem tartalmazhatja a titkot.
+.SH
+Padding oracle részletes példája
+.PP
+A padding oracle olyan hibakezelés, amely eltérő válaszokat ad a helyes és hibás padding esetén. Ha a támadó sok üzenetet küldhet és megfigyelheti a válaszokat, a titkosított adat feltörését segítheti. A CBC önmagában nem hitelesít; ezért nem szabad nem hitelesített CBC-t használni biztonságos protokoll alapjaként.
+.PP
+A védelem két rétegű: hitelesített titkosítást vagy encrypt-then-MAC-et használj, és a hiba esetén egységes választ adj. A padding ellenőrzése nem lehet külön, szivárgó visszajelzés. A negatív tesztben módosított paddinggal és csonkított adat kell ellenőrizni, hogy a rendszer fail closed módon álljon meg.
+.nf
+receive(record):
+    if record is too short:
+        return authentication_failed
+    if not authenticate(record, key):
+        return authentication_failed
+    return decrypt_verified(record, key)
+.fi
+A pseudokód nem házi kriptográfia; a sorrendet mutatja: először hitelesítés, csak ezután visszafejtés. A valódi implementáció a bevált library API-ját használja, ha engedélyezett.
+.SH
+Nonce, IV és kulcs újrahasználata
+.PP
+A nonce vagy IV soha nem szabad újrahasználni ugyanazzal a kulccsal és algoritmussal, hacsak a specifikáció kifejezetten más módot nem ír elő. A véletlen nonce is lehet problémás, ha túl sok üzenet készül ugyanazzal a kulccsal. A kulcsrotáció és a munkamenet-azonosító segít a kockázat csökkentésében, de nem helyettesíti a helyes nonce-kezelést.
+.PP
+A nonce-t a protokoll részeként kell tárolni vagy továbbítani, ha a visszafejtéshez szükséges. A fájlformátumban explicit mező lehet, de az egyediséget és a frissességet külön szabálynak kell védenie. A nonce újrahasználata cooked hiba, még akkor is, ha a titkosítás egyébként helyes.
+.PP
+A kulcsmásolatok is kockázatot jelentenek. A kulcsot csak a szükséges helyen szabad tárolni, korlátozott hozzáféréssel és dokumentált életciklussal. A rotáció új kulcsot ad, a visszavonás érvényteleníti a régit. A régi másolatok visszavonása és törlése külön eljárást igényel.
+.SH
+Kulcskezelés és zeroization
+.PP
+A kulcs generálásához hiteles véletlen forrás kell. A gyenge seed vagy a determinisztikus generátor nem javítható szép kimenettel. A tároláskor korlátozott hozzáférés és, ahol szükséges, titkosítás kell. A használatkor cél szerinti elkülönítés: ne ugyanazt a kulcsot használd titkosításra, hitelesítésre és aláírásra.
+.PP
+A zeroization azt jelenti, hogy a kulcsanyagot a memóriából és a másolatokból is eltávolítjuk, ahol a környezet ezt lehetővé teszi. A swap, a core dump és a naplók külön kockázatot jelentenek. A törlés nem azt jelenti, hogy a kulcs többé nem létezhet máshol; a modellben ezeket a határokat is nevesíteni kell.
+.PP
+A kulcsrotáció és visszavonás nem azonos. A rotáció új kulcsot állít elő, a visszavonás érvényteleníti a régit. A régi kulcs még szükséges lehet az átmeneti ellenőrzéshez, ezért az elfogadási időt és a naplózást is meg kell határozni. A kulcsvesztés elérhetőségi kockázat, a kompromittálódás bizalmassági és hitelesítési kockázat is.
+.SH
+Hibakezelés és naplózás
+.PP
+A hibakezelés legyen egységes a külső felület felé. A naplóban rögzíthető az esemény időpontja, a protokoll azonosítója és az eredmény kódja, de nem a kulcs vagy a teljes hitelesítő. A részletes diagnosztika csak biztonságos belső környezetben és korlátozott hozzáféréssel szerepelhet.
+.PP
+A negatív tesztek feladata, hogy a hibák ne maradjanak észrevétlenek. A rossz kulcs, a módosított üzenet, a csonkított fájl és a visszajátszott kérés mindegyik elutasítást vagy észlelést kell kapjon. A teszt akkor bizonyíték, ha a valódi feldolgozási útvonalat éri el, nem csak egy elszigetelt függvényt.
+.SH
+Dependency review és frissítés
+.PP
+A dependency frissítés nem vakon végrehajtandó művelet. Először olvasd el a változásokat és a biztonsági közleményeket, majd a forráskódot és a teszteket. Ha új library-t vagy nagyobb verziót akarsz bevezetni, külön engedély kell. A rollback tervet is készíts el, mert a frissítés új kompatibilitási hibát okozhat.
+.PP
+A vendored snapshot nem automatikusan aktuális. A forráskód olvasása segít megérteni az algoritmust és a használat korlátait, de a biztonsági frissítéseket külön kell követni. A library neve vagy verziószáma nem helyettesíti a review-t. :3 btw, a frissítés is lehet cooked, ha nincs visszaállítási terv.
+.SH
+Negatív tesztkeretrendszer
+.PP
+A tesztmátrix legalább ezeket tartalmazza: érvényes bemenet, rossz kulcs, módosított üzenet, csonkított bemenet, rossz formátum, visszajátszás és ismétlődő nonce. Minden esethez meg kell adni a várt eredményt és a napló tartalmát. A pozitív teszt önmagában nem bizonyítja a hibakezelést.
+.PP
+A tesztek futtatása nem kötelező a könyvben, de a tervezés részének kell lennie. Ha egy library-t mégis használni akarsz, külön engedély és futtatási teszt kell. A házi AES-, RSA- vagy protokollprimitív nem elfogadható megoldás. A review a modellre, a kódra és a tesztekre együtt vonatkozik.
+.SH
+Egy konkrét kód-review szcenáriója
+.PP
+Képzeljük el, hogy egy fejlesztő egy fájleszközhöz CBC módot választ, a padding hibáját külön üzenettel jelzi, és a kulcsot a naplóba írja a hibakeresés miatt. A kód első ránézésre működik, de a review nem engedheti át. A CBC önmagában nem hitelesít, a padding oracle lehetőséget ad a támadónak, a naplózott kulcs pedig teljes kompromittálódást okoz.
+.PP
+A review első lépése a threat model frissítése. A hálózat és a tároló nem megbízható, a végpont megbízható, de a napló és a kulcstár külön határt jelent. A fejlesztőnek meg kell neveznie, hogy melyik lépés hol fut, és ki férhet hozzá a kulcshoz. Ha ez hiányzik, a kód csak technikai példa, nem biztonságos megvalósítás.
+.PP
+A második lépés az algoritmus és a hibaállapot felülvizsgálata. A CBC helyett AEAD-et vagy encrypt-then-MAC-et kell választani, ha a környezet ezt támogatja. A külső hibaüzenet legyen egységes, a belső napló pedig csak az eseményt rögzítse. A kulcs soha nem kerülhet a naplóba.
+.PP
+A harmadik lépés a negatív tesztek készítése. A módosított ciphertext, a rossz padding, a csonkított fájl és a rossz kulcs mindegyik elutasítást kell kapjon. A tesztnek a valódi feldolgozási útvonalat kell elérnie; egy elszigetelt függvény zöld eredménye nem bizonyíték.
+.PP
+A negyedik lépés a kulcs életciklusa. A generáláshoz hiteles véletlen forrás kell, a tároláshoz korlátozott hozzáférés, a használathoz cél szerinti elkülönítés. A rotáció új kulcsot ad, a visszavonás érvényteleníti a régit. A régi másolatok kezelését is dokumentálni kell.
+.SH
+Side-channel tesztelési terv
+.PP
+A side-channel tesztelés nem azt jelenti, hogy egyetlen mérés biztonságosnak minősít egy rendszert. Először a támadási modellt kell megadni: ki figyelheti az időt, a cache-t, az áramfogyasztást vagy a hibajelzéseket? Ezután a mérési környezetet és a statisztikai módszert kell dokumentálni.
+.PP
+A MAC-ellenőrzésnél a konstans idejű összehasonlítás alapvető, de nem elegendő minden mellékcsatornára. A kulcsfüggő elágazások, a korai kilépések és a naplózott hibák is információt adhatnak. A review ezeket külön sorban kezeli, nem csak a kód szépségét nézi.
+.PP
+A teszttervben szerepeljen a pozitív és negatív eset, a várt viselkedés és a maradék kockázat. Ha egy mellékcsatorna nem mérhető a tesztkörnyezetben, ezt jelezni kell, nem szabad biztonságosnak állítani. A feral hiba itt az, ha a mérés hiányát bizonyítéknak tekintjük.
+.SH
+Padding oracle és hibakezelés tesztjei
+.PP
+A padding oracle tesztjében a támadó sok üzenetet küldhet és megfigyelheti a válaszokat. A rendszernek egységes hibát kell adnia a helyes és hibás padding esetén is. A naplóban rögzíthető az esemény, de a válasz nem szivároghat. A fail closed viselkedés azt jelenti, hogy a feldolgozás nem folytatódik biztonságosnak látszó állapottal.
+.PP
+A negatív tesztek sorrendje: érvényes üzenet, módosított padding, csonkított üzenet, rossz kulcs, rossz formátum. Mindegyikhez meg kell adni a várt eredményt és a napló tartalmát. A teszt akkor bizonyíték, ha a valódi visszafejtési útvonalat éri el.
+.PP
+A CBC használata önmagában nem hitelesít, ezért a padding oracle kockázata külön review-t igényel. A biztonságos megoldás AEAD vagy encrypt-then-MAC, egységes hiba és fail closed viselkedés. A házi padding-ellenőrzés nem elfogadható megoldás.
+.SH
+Kulcsrotáció és visszavonás gyakorlati példája
+.PP
+Egy munkamenetben a kulcs lejár, ezért új kulcsot generálunk és dokumentáljuk a rotációt. A régi kulcs egy ideig még ellenőrizheti a korábbi üzeneteket, de nem használható új titkosításra. A visszavonás esetén a régi kulcsot azonnal érvénytelenítjük, és az eseményt naplózzuk.
+.PP
+A kulcsvesztés és a kompromittálódás külön eljárást igényel. A vesztés elérhetőségi problémát okoz, a kompromittálódás bizalmassági és hitelesítési kockázatot is. A visszaállítási tervben szerepeljen a visszavonás, a rotáció, az észlelés és a maradék kockázat.
+.PP
+A napló nem tartalmazhatja a kulcsot vagy a teljes hitelesítőt. A kulcs-azonosító és az esemény azonosítója elegendő a review-hoz. A rotáció nem törli automatikusan a régi másolatokat; ezek kezelése külön feladat.
+.SH
+Review jegyzőkönyv sablonja
+.PP
+A jegyzőkönyv első sora a kérdés és a modell verziója. A második sora a fenyegetéseket és a bizalmi határokat írja le. A harmadik a választott algoritmust, paramétereket és hibakezelést rögzíti. A negyedik a teszteket és az eredményeiket, az ötödik a maradék kockázatot és a felelősöket.
+.PP
+A review nem zárul le automatikusan egy zöld teszttel. Ha egy kontroll csak papíron létezik, a modell hiányos. Ha egy dependency frissítése rollback nélkül történt, a kockázat magasabb. A dokumentáció akkor hasznos, ha egy későbbi olvasó is tudja, miért született a döntés.
+.SH
 Biztonsági határok
 .PP
 A biztonságos megvalósítás lépései: threat model, bevált library vagy forrás, fail closed, konstans idejű összehasonlítás ahol kell, negatív tesztek, dependency review és független audit. A nonce-újrafelhasználás és a kulcsmásolat cooked.
@@ -50,6 +157,164 @@ Mi a padding oracle? Megoldás: eltérő padding-hiba válaszok, amelyek titkos�
 .TP
 3
 Mit tegyél gyanús dependency frissítéskor? Megoldás: review, teszt és szükség esetén rollback; ne vakon frissíts.
+.SH
+Review-szcenáriók: három elfogadhatatlan állapot
+.PP
+A következő szcenáriók kitalált kódokra és működési leírásokra épülnek. Nem futtatandó példák, hanem review-gyakorlatok: a cél az, hogy lássuk, melyik állítás hiányzik a bizonyítékból, és melyik hiba blokkolja az elfogadást. A valódi kulcsok, jelszavak és távoli rendszerek tilosak.
+.SH
+Szcenárió A: CBC, eltérő paddinghibák és kulcsnapló
+.PP
+Egy fájleszköz CBC módot használ, a rossz padding esetén külön hibaüzenetet ad, és hibakeresési céllal a kulcsot a naplóba írja. A program a helyes fájlokat visszafejti, ezért a pozitív teszt zöld. A review mégis elutasítja: a CBC önmagában nem hitelesít, az eltérő hibák padding oracle-t adhatnak, a naplózott kulcs pedig teljes kompromittálódást jelenthet.
+.TP
+Megállapítás 1
+A nem hitelesített CBC és az eltérő padding-válaszok együtt kockázatosak. A külső felületnek egységes authenticate_failed eredményt kell adnia, és a feldolgozás nem folytatódhat.
+.TP
+Megállapítás 2
+A kulcs naplózása nem hibakeresés, hanem titok kiszivárgása. A naplóból el kell távolítani a kulcsot és a teljes hitelesítőt is; az esemény azonosítója és az eredmény kódja elegendő.
+.TP
+Javítási irány
+AEAD használata vagy encrypt-then-MAC konstrukció, amelyben a hitelesítés a visszafejtés előtt történik. A régi fájlok olvasásához külön, korlátozott kompatibilitási út kell; az új írás nem használhatja a régi módot.
+.TP
+Elfogadási tesztek
+Módosított ciphertext, csonkított fájl, rossz kulcs és rossz padding esetén nincs nyílt szöveg, nincs fallback és nincs kulcs a naplóban. A külső hibaüzenet azonos kell legyen a hitelesítési és formátumhibák esetén is.
+.SH
+Szcenárió B: ugyanaz a nonce több fájlnál
+.PP
+Egy második szcenárióban a fejlesztő determinisztikus IV-t használ, mert így reprodukálható tesztadatot kap. Ugyanaz a kulcs több fájl titkosítására is használatos. A reprodukálhatóság önmagában nem biztonsági követelmény: a nonce újrahasználata ugyanazzal a kulccsal és algoritmussal komoly kockázatot jelenthet, különösen AEAD módoknál.
+.TP
+Kockázat
+A nonce-újrahasználat lehetővé teheti a titkosított adatok közötti kapcsolatok kihasználását és a bizalmasság elvesztését. A determinisztikus tesztadat nem menti fel a támadótól sem.
+.TP
+Javítás
+A nonce-t egyedi módon kell generálni és egy kulcshoz kötött nyilvántartással ellenőrizni. Ha a nyilvántartás nem elérhető, az éles titkosítás fail closed módon megáll. A kulcsrotáció csökkentheti a kockázatot, de nem helyettesíti az egyediséget.
+.TP
+Teszt
+Két azonos kulcsú művelet azonos nonce-val tilos. A tesztnek azt is igazolnia kell, hogy a második művelet nem ír ki fájlt és nem vált át alternatív módra.
+.SH
+Szcenárió C: dependency-frissítés rollback nélkül
+.PP
+A harmadik szcenárióban egy vendored snapshot verziója frissül, de nincs rollback terv és nem készült forrásreview. A változtatás mellett csak a verziószám szerepel. Ez nem elegendő bizonyíték: a változás lehet kompatibilitási hiba, új biztonsági követelmény vagy egyszerűen dokumentálatlan kockázat.
+.TP
+Review kérdések
+Mi változott az upstream forrásban? Melyik API-t használja a termék? Van-e licencváltozás? Mely tesztek fedik le a változást? Mi történik, ha a frissítés nem működik?
+.TP
+Elfogadási feltétel
+A snapshot forrása és verziója rögzített, a forrásreview megtörtént, a rollback terv létezik, és a negatív tesztek eredménye dokumentált. A library futtatása vagy telepítése ebben a könyvben nem része az elfogadásnak.
+.SH
+Side-channel mérési és elemzési terv
+.PP
+A side-channel terv nem egyetlen stopperóra-mérés. Először meg kell adni, ki figyelheti az időt, a cache-hozzáférést, a memóriatartalmat, az áramfogyasztást vagy a hibaüzeneteket. Ezután a mérési környezetet és a statisztikai módszert kell dokumentálni. Egy nem észlelt hatás nem bizonyíték a biztonságra; lehet, hogy a mérés nem érzékeny.
+.TP
+Időzítés
+Mérendő a MAC-ellenőrzés és a hibakezelés teljes útja. A kulcsfüggő korai kilépések és elágazások külön figyelmet kapnak. A konstans idejű összehasonlítás alapvető, de nem zárja ki a többi mellékcsatornát.
+.TP
+Cache és memória
+Egy megosztott környezetben a cache-mintázat és a kulcsfüggő memóriahozzáférés is megfigyelhető lehet. A tervnek jeleznie kell, ha ez a környezetben nem mérhető.
+.TP
+Napló és hibajelzés
+A külső válaszoknak egységeseknek kell lenniük. A belső napló részletes lehet, de nem tartalmazhat kulcsot, nyílt szöveget vagy teljes hitelesítőt.
+.TP
+Statisztikai szabály
+Előre rögzíteni kell a mintaszámot, a szignifikanciaszintet és az elfogadási kritériumot. A mérési hiány „nincs bizonyíték”, nem automatikusan „biztonságos”.
+.PP
+A side-channel review után a kódolási szokásokat is meg kell vizsgálni: nincsenek-e kulcsfüggő korai kilépések, naplózott titkok vagy különböző külső hibák? :3 a csendes csatorna sem csendes, ha figyelünk rá.
+.SH
+Negatív tesztterv és elfogadási kritériumok
+.PP
+A negatív teszteknek a teljes feldolgozási útvonalat kell elérniük. Egy elszigetelt függvény sikeres elutasítása még nem bizonyítja, hogy a parse, a kulcskeresés, a hitelesítés és a kimenetkezelés is helyes. Minden esethez rögzíteni kell a várt külső eredményt, a napló tartalmát és a bizonyíték helyét.
+.TP
+N01 — érvényes bemenet
+A helyes kulcs és helyes formátum sikeres eredményt ad. A napló csak az eseményt és az azonosítót tartalmazza.
+.TP
+N02 — rossz kulcs
+Elutasítás, nyílt szöveg nélkül, egységes külső hiba. A kulcs nem kerülhet a naplóba.
+.TP
+N03 — módosított ciphertext
+A hitelesítés elutasítja; nincs részleges visszafejtés és nincs biztonságosnak látszó fallback.
+.TP
+N04 — módosított tag
+Ez egy külön eset: a tag módosítása sem vezethet elfogadáshoz. A hibaüzenet nem árulhatja el, melyik bájt változott.
+.TP
+N05 — csonkított fájl
+A hossz- vagy formátumellenőrzés megállítja a feldolgozást. Nem szabad kivételt dobni, amely kulcsot vagy nyílt szöveget szivárogtat.
+.TP
+N06 — rossz formátum és ismeretlen verzió
+A parser fail closed módon elutasít. A nem támogatott verzió nem válthat át régi vagy kevésbé biztonságos módra.
+.TP
+N07 — visszajátszás
+A munkamenet-állapot elutasítja a második feldolgozást, még akkor is, ha a kriptográfiai tag érvényes.
+.TP
+N08 — ismétlődő nonce
+A titkosítási művelet megáll, fájl nem íródik, és az esemény auditálható.
+.TP
+N09 — naplóellenőrzés
+A napló nem tartalmaz kulcsot, jelszót, nyílt szöveget vagy teljes hitelesítőt. A review ezt külön kereséssel és mintavétellel ellenőrzi.
+.PP
+A tesztterv akkor teljes, ha minden sorhoz tartozik bizonyíték és felelős. Ha egy sor csak szándék, azt jelezni kell. A zöld pozitív teszt nem írja felül a hiányzó negatív eredményeket.
+.SH
+Kulcséletciklus: rotáció, visszavonás és törlés
+.PP
+A kulcséletciklus nem egyetlen generálási lépés. A generálás hiteles véletlen forrásból történik, a tárolás korlátozott hozzáféréssel és cél szerinti elkülönítéssel. A használat során a kulcs csak a szükséges művelethez férhet hozzá. A másolatok, swap, core dump és naplók a modell részét képezik.
+.TP
+1. generálás
+A kulcs egyedi azonosítót kap, például K-OLD vagy K-NEW. Az azonosító nem a kulcsanyag; a titkos kulcs soha nem szerepel a dokumentációban.
+.TP
+2. tárolás és használat
+A hozzáférés minimális és naplózott. A titkosítás, hitelesítés és aláírás kulcsai cél szerint elkülönülnek.
+.TP
+3. rotáció
+Az új kulcs új azonosítót kap, és az új műveletek az új kulcsot használják. A régi kulcs csak egy előre meghatározott, korlátozott ideig ellenőrizheti a régi üzeneteket.
+.TP
+4. visszavonás
+A kompromittálódás esetén a régi kulcs azonnal érvénytelenítve lesz az új műveletekhez. A visszavonás eseményét és a felelőst rögzíteni kell.
+.TP
+5. törlés és visszaállítás
+A kulcsmásolatokat a dokumentált eljárás szerint törölni kell, ahol a környezet lehetővé teszi. A vesztés elérhetőségi problémát okoz; a visszaállítás külön, engedélyezett terv szerint történik.
+.PP
+A rotáció és a visszavonás nem ugyanaz. A rotáció új kulcsot állít elő, a visszavonás érvénytelenít egy meglévőt. A régi másolatok törlése harmadik feladat, amely nem oldódik meg automatikusan. :3 btw, a kulcs nem kerülhet a review jegyzőkönyvébe sem.
+.SH
+Review jegyzőkönyv és elfogadási ellenőrlista
+.PP
+A review jegyzőkönyvnek önállóan értelmezhetőnek kell lennie. A kérdés, a modell verziója, a bizalmi határok, az algoritmus és a paraméterek, a tesztek, a maradék kockázat és a felelősök nélkül a döntés nem reprodukálható.
+.TP
+Megvalósítás
+Van-e threat model? A kulcsok hol keletkeznek és hol tárolódnak? Vannak-e kulcsfüggő elágazások vagy korai kilépések? A hibák egységesek-e kifelé?
+.TP
+Kriptográfia
+Az algoritmus és üzemmód dokumentált? A nonce egyedi? A hitelesítés a visszafejtés előtt történik? A kulcsok cél szerint elkülönülnek?
+.TP
+Tesztek
+Vannak-e negatív tesztek? A tesztek a valódi útvonalat érik el? Van-e naplóellenőrzés és rollback terv?
+.TP
+Döntés
+A blokkoló hibák listázva? A maradék kockázat és a felelős nevesítve? A review nem zárul le automatikusan egy zöld teszttel.
+.SH
+Megoldott review-gyakorlatok
+.TP
+1. gyakorlat
+Miért nem elég a compare_digest használata, ha a kulcs a naplóba kerül?
+.PP
+Megoldás: a konstans idejű összehasonlítás csak az összehasonlítást védi. A naplózott kulcs teljes kompromittálódást jelenthet, ezért a kulcs és a hitelesítő naplózása önmagában blokkoló hiba.
+.TP
+2. gyakorlat
+Mit tegyél, ha egy paddinghiba különböző külső üzenetet ad?
+.PP
+Megoldás: egységes authenticate_failed hibát adj, ne folytasd a feldolgozást, és ne logold a titkot. AEAD vagy encrypt-then-MAC tervezés kell, majd negatív teszttel ellenőrizd a teljes utat.
+.TP
+3. gyakorlat
+Egy side-channel mérés nem talált eltérést. Biztonságos a kód?
+.PP
+Megoldás: nem automatikusan. Ellenőrizni kell a threat modellt, a mérési környezetet és a statisztikai módszert. A nem észlelt hatás lehet mérési korlát is.
+.TP
+4. gyakorlat
+Mi a különbség a kulcsrotáció és a visszavonás között?
+.PP
+Megoldás: a rotáció új kulcsot ad és az új műveleteket váltja át; a visszavonás egy meglévő kulcsot érvénytelenít. A régi másolatok törlése és a régi üzenetek ellenőrzése külön szabályt igényel.
+.TP
+5. gyakorlat
+Egy dependency frissítés zöld tesztet ad, de nincs rollback terv. Elfogadható?
+.PP
+Megoldás: nem. A forrásreview, a kompatibilitás, a negatív tesztek és a rollback terv együtt szükségesek. A zöld teszt önmagában nem bizonyítja a biztonságos frissítést.
 .SH
 Összefoglaló
 .PP
