@@ -1,0 +1,52 @@
+.\" @section 09-ecc
+.NH
+9. Elliptikus görbék, X25519 és Ed25519
+.SH
+Cél és előfeltételek
+.PP
+:3 Az elliptikus görbe nem rajz, hanem csoportművelet egy véges testen.
+.PP
+Előfeltétel a véges testek és a moduláris aritmetika. A fejezet a görbe-pont összeadást, a P-256-ot, az X25519-ot és az Ed25519-t tárgyalja.
+.SH
+Fogalmak
+.TP
+Elliptikus görbe
+A görbe egyenlete véges testen értelmezett pontok halmaza; a pontösszeadás a chord-and-tangent szabállyal működik.
+.TP
+X25519
+Kulcscserére használt X25519 görbe és művelet; efemér kulcsokkal és hitelesítéssel együtt biztonságos.
+.TP
+Ed25519
+Aláírásra használt Edwards-görbe algoritmus; a nyilvános kulcs igazolja az aláírást.
+.TP
+ECDSA és EdDSA
+Két külön aláírási család; a paraméterek és a megvalósítás nem felcserélhetők.
+.SH
+Munkált példa
+.PP
+Játékpélda: a görbe y*y = x*x*x + 2*x + 2 mod 17. Az (5,1) pont rajta van, mert 1*1 = 1 és 5*5*5 + 2*5 + 2 = 137, ami mod 17 = 1.
+.PP
+A pon duplázásához a meredekség (3*x*x + a)/(2*y). Itt a számláló 77, a nevező 2, és 2 inverze mod 17 = 9, ezért a meredekség 13. Az új x koordináta 13*13 - 2*5 = 159 mod 17 = 6, az új y koordináta 13*(5-6)-1 = -14 mod 17 = 3. Tehát a duplázott pont (6,3).
+.PP
+Ez csak a csoportműveletet mutatja. A valós görbék nem házi paraméterekből készülnek.
+.SH
+Biztonsági határok
+.PP
+A saját görbe vagy a rossz paraméter cooked. A side-channel védelem, a konstans idejű művelet és a hitelesített paraméterforrás is szükséges. Az X25519 kulcscserét, az Ed25519 aláírást ad; ne keverjük őket.
+.PP
+:3 btw, a görbe szép, de a megvalósítás a lényeg.
+.SH
+Gyakorlatok
+.TP
+1
+Igazolja, hogy (5,1) rajta van a példagörbén. Megoldás: mindkét oldal mod 17 = 1.
+.TP
+2
+Számolja ki a pon duplázásának x koordinátáját a példában. Megoldás: 6.
+.TP
+3
+Miért nem ajánlott saját görbét választani? Megoldás: a paraméterek és az implementáció biztonsága ellenőrizhetetlen lehet.
+.SH
+Összefoglaló
+.PP
+A görbe csoportműveletet ad; a X25519 és Ed25519 bevált csomagok. A paraméter és a megvalósítás a biztonság alapja. :3
