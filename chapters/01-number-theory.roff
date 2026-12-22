@@ -1,0 +1,56 @@
+.\" @section 01-number-theory
+.NH
+1. Számelmélet és moduláris aritmetika
+.SH
+Cél és előfeltételek
+.PP
+:3 Kezdjük ott, ahol a kulcsok is laknak: bitek, bájtok és véges számok. A fejezet a magyar érettségi 5-ös szintről indul, de a moduláris inverz már komolyabb eszköz.
+.PP
+Előfeltétel: egész számok, osztás maradékkal, alapvető szorzás és hatványozás. A későbbi RSA-, DH- és ECC-fejezetek erre épülnek.
+.SH
+Fogalmak
+.TP
+Bit és bájt
+Egy bit két állapotú; nyolc bit egy bájt. A kulcsméretet bitekben, a fájlméretet gyakran bájtokban adjuk meg.
+.TP
+Kongruencia
+Az a és b kongruens mod n, ha a és b ugyanazt a maradékot adják n osztásával.
+.TP
+Moduláris inverz
+Az a moduláris inverze mod n az a olyan x, amelyre a*x kongruens 1-gyel mod n. Csak akkor létezik, ha a és n relatív prím.
+.TP
+Euklidészi algoritmus
+A legnagyobb közös osztó meghatározásának gyors, ismétlődő osztásos módszere; a kiterjesztett változat moduláris inverzt is ad.
+.SH
+Munkált példa
+.PP
+A 3 és 17 szorzata 51. Mivel 51 = 3*16 + 3, ezért 51 mod 16 = 3. A moduláris aritmetika nem nagy számok varázslata, hanem maradékos számolás.
+.PP
+A 3 moduláris inverze mod 11 azért 4, mert 3*4 = 12, és 12 mod 11 = 1. Ezt így ellenőrizhetjük Pythonnal:
+.nf
+print(pow(3, -1, 11))  # 4
+print(pow(2, 10, 11))  # 1, Fermat kis tétele miatt
+.fi
+.PP
+Az Euklidészi algoritmus a gcd(17,11) értékét adja: 17 = 1*11 + 6, 11 = 1*6 + 5, 6 = 1*5 + 1, ezért a gcd 1. A kiterjesztett változat a visszahelyettesítést is elvégzi.
+.SH
+Biztonsági határok
+.PP
+A kis példák oktatási célokra valók. A valós kulcsok nem „kicsi prímekből” állnak, és a moduláris inverz létezése önmagában nem biztonsági garancia. A gyenge véletlen vagy a rossz paraméterválasztás még mindig cooked lehet.
+.PP
+:3 btw, ne keverjük a moduláris inverzt a normális osztással; a kettő nem ugyanaz a művelet.
+.SH
+Gyakorlatok
+.TP
+1
+Számolja ki 7*8 mod 13 értékét. Megoldás: 56 mod 13 = 4.
+.TP
+2
+Keresse meg 5 moduláris inverzét mod 11. Megoldás: 9, mert 5*9 = 45 és 45 mod 11 = 1.
+.TP
+3
+Miért nem létezik 2 moduláris inverze mod 4? Megoldás: mert gcd(2,4) = 2, nem 1.
+.SH
+Összefoglaló
+.PP
+A moduláris aritmetika a RSA, a DH és a véges testek nyelve. A maradék, a gcd és az inverz együtt adják a későbbi építőköveket. :3
