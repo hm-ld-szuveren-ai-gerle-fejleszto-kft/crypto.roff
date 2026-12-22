@@ -1,0 +1,77 @@
+.\" @section 14-libsodium
+.NH
+14. libsodium: magas szintű kriptográfiai építőkövek
+.SH
+Cél és előfeltételek
+.PP
+:3 A libsodium nem új algoritmus, hanem biztonságos API-k csomagja.
+.PP
+Előfeltétel a secretbox, box, sign és KDF fogalma. A jelenlegi gépen a libsodium nincs telepítve, ezért a példa forrásalapú és nem fordítva.
+.SH
+Fogalmak
+.TP
+secretbox
+Szimmetrikus, hitelesített titkosítás magas szintű API-val.
+.TP
+box
+Nyilvános kulcsú csomag, amely a kulcscserét és a titkosítást egyesíti.
+.TP
+sign
+Ed25519-alapú aláírás és ellenőrzés.
+.TP
+KDF és generichash
+Kulcsszármaztatás és általános hash műveletek; nem házi primitívek.
+.SH
+Munkált példa
+.PP
+A következő teljes C-példa a secretbox egyszerű használatát mutatja. A kulcs és a nonce véletlen; a visszafejtés ugyanazzal a kulccsal és noncéval történik. Ez forrásalapú példa, nem lett fordítva ezen a gépen.
+.nf
+.ps 7
+.vs 8
+#include <sodium.h>
+#include <string.h>
+int main(void) {
+    if (sodium_init() < 0) return 1;
+    unsigned char key[crypto_secretbox_KEYBYTES];
+    unsigned char nonce[crypto_secretbox_NONCEBYTES];
+    randombytes_buf(key, sizeof key);
+    randombytes_buf(nonce, sizeof nonce);
+    const char *message = "test message";
+    unsigned char encrypted[sizeof message + crypto_secretbox_MACBYTES];
+    if (crypto_secretbox_easy(encrypted, (const unsigned char *)message,
+                              strlen(message), nonce, key) != 0) return 2;
+    unsigned char decrypted[sizeof message];
+    if (crypto_secretbox_open_easy(decrypted, encrypted, sizeof encrypted,
+                                   nonce, key) != 0) return 3;
+    decrypted[strlen(message)] = '\0';
+    return strcmp((char *)decrypted, message) == 0 ? 0 : 4;
+}
+.fi
+.ps 10
+.vs 12
+A telepítés ellenőrzése:
+.nf
+pkg-config --exists libsodium
+# ezen a gépen nem-nullás; ne telepítsünk engedély nélkül
+.fi
+.SH
+Biztonsági határok
+.PP
+A libsodium csökkenti a házi implementáció kockázatát, de a kulcs, a nonce és a protokoll továbbra is a mi felelősségünk. A nem futtatott példa nem bizonyít semmit; ha telepítés kell, külön engedély és fordítási teszt kell.
+.PP
+:3 btw, a könyvtár biztonságos, de a használat még lehet cooked.
+.SH
+Gyakorlatok
+.TP
+1
+Melyik API ad szimmetrikus AEAD-et? Megoldás: secretbox.
+.TP
+2
+Miért nem elég a libsodium jelenléte? Megoldás: a kulcs és a protokoll kezelése is számít.
+.TP
+3
+Mit tegyünk, ha a példa nem fordítható? Megoldás: jelöljük nem futtatottként, és kérjünk engedélyt a telepítéshez.
+.SH
+Összefoglaló
+.PP
+A libsodium magas szintű építőköveket ad. A biztonságos használat továbbra is tervezést igényel. :3
