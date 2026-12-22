@@ -4,14 +4,16 @@
 .SH
 Cél és előfeltételek
 .PP
-:3 A protokoll nem csak algoritmusok halmaza; a sorrend, a hitelesítés és a visszajátszás-védelem is számít.
+:3 A protokoll nem csak algoritmusok halmaza; a sorrend, a hitelesítés és a visszajátszás-védelem is számít. Egy erős primitív rossz sorrendben cooked marad.
 .PP
-Előfeltétel a kulcscsere, a KDF, az AEAD és az aláírás fogalma. A fejezet a TLS 1.3-at, az SSH-t és a hibrid titkosítást tárgyalja.
+Előfeltétel a kulcscsere, a KDF, az AEAD és az aláírás fogalma. A fejezet a TLS 1.3-at, az SSH-t és a hibrid titkosítást tárgyalja. A példák protokollvázlatok, nem másolható éles specifikációk; nem tartalmaznak valódi kulcsot, jelszót vagy távoli hosztot.
+.PP
+A cél, hogy megkülönböztessük a bizalmasságot, a hitelesítést, a sértetlenséget és a frissességet. Egy AEAD üzenet igazolhatja, hogy a kulcs birtokosa létrehozta, de önmagában nem mondja meg, ki az, és nem akadályozza meg a régi üzenet újraküldését. Ezért a teljes állapotgépre és a transzkript kötésére is szükség van. :3
 .SH
 Fogalmak
 .TP
 TLS 1.3
-A jelenlegi TLS 1.3 specifikáció az RFC 9846; a korábbi RFC 8446 már elavult. A TLS 1.0 és 1.1 az RFC 8996 szerint deprecated.
+A jelenlegi TLS 1.3 specifikáció az RFC 9846; a korábbi RFC 8446 már történeti, és RFC 9846 által elavult. A TLS 1.0 és 1.1 az RFC 8996 szerint deprecated.
 .TP
 SSH
 Hitelesített, titkosított távoli hozzáférés; a hosztkulcs és a felhasználói kulcs szerepe különbözik.
@@ -20,31 +22,338 @@ Hibrid titkosítás
 Nyilvános kulcsú kulcscserét szimmetrikus titkosítással és KDF-fel kombinál.
 .TP
 Downgrade
-A támadó a biztonságosabb verzió helyett régebbit kényszerít ki.
+A támadó a biztonságosabb protokollverzió helyett régebbit vagy gyengébb paramétert kényszerít ki.
+.TP
+Transzkript
+A handshake üzeneteinek és paramétereinek sorrendje; a kulcsszármaztatás és a befejezés kötődik hozzá.
+.TP
+Kulcs megerősítés
+Key confirmation: annak ellenőrzése, hogy mindkét fél ugyanazt a kulcsállapotot kapta.
+.TP
+Visszajátszás
+Egy korábban érvényes üzenet újraküldése; frissességi állapot nélkül sikeres lehet.
+.TP
+Efemér kulcs
+Csak egy munkamenetben használt kulcspár; a későbbi privát kulcs kompromittálódása nem fedezi fel automatikusan a korábbi munkamenetet.
+.TP
+Unknown key share
+A támadó olyan kulcscserét hoz létre, amely miatt a felek eltérő identitást vagy kulcsállapotot hihetnek.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Tulajdonság@Mit akadályoz meg@Mit nem bizonyít önmagában
+Bizalmasság@Olvasatlan üzenetet@A küldő identitását
+Hitelesítés@Hamis személyazonosságot@A frissességet
+Sértetlenség@Módosított üzenetet@A helyes kulcsállapotot
+Frissesség@Visszajátszott üzenetet@A handshake helyességét
+.TE
+.ps 10
+.vs 12
 .SH
 Munkált példa
 .PP
-Egy hibrid üzenetfolyam: Alice és Bob efemér X25519 kulcsokat cserél, Ed25519 aláírással hitelesíti egymást, HKDF-fel származtatják a munkamenet-kulcsokat, majd ChaCha20-Poly1305-tel titkosítanak. A sorrend számít: először hitelesítés, utána kulcsszármaztatás, végül AEAD.
+Alice és Bob egy jelképes hibrid munkamenetet épít fel. Először efemér X25519 kulcsokat generálnak és kicserélik a nyilvános értékeket. Ezután mindkét fél az előre hitelesített Ed25519 kulcsával aláírja a protokoll verzióját, a két szerepet és a transzkriptet. A verifikáció után X25519-közös titkot számolnak, majd HKDF-fel származtatják az irányonkénti kulcsokat. Végül ChaCha20-Poly1305 AEAD-del küldik az üzeneteket, és kulcs megerősítést végeznek.
+.nf
+Alice                     Bob
+  |  efemér kulcsok és nyilvános értékek  |
+  |<------ transzkript ------------------>|
+  |  Ed25519 aláírások és verifikáció     |
+  |<------ hitelesített transzkript ----->|
+  |  X25519 közös titok és HKDF           |
+  |  kulcs megerősítés és AEAD records    |
+  |<------ friss állapot ---------------->|
+.fi
 .PP
-A TLS 1.3 hasonló elvet követ: a handshake hitelesít és kulcsanyagot állapít meg, a record réteg pedig AEAD-del védi az adatot. Az SSH hosztkulcs-ellenőrzés nélkül a MITM továbbra is cooked.
+Ez csak a lépések logikai sorrendjét mutatja. A transzkriptnek egyértelmű hossz- és mezőszerkezete kell legyen; a szerepek doménszétválasztást adnak. A HKDF info mezőjében a protokoll verzió, a transzkript hash és a küldő–fogadó irány szerepeljen. A nyers X25519 közös titkot nem szabad közvetlenül AEAD-kulcsként használni.
+.PP
+Ha Eve csak a nyilvános X25519 értékeket cseréli ki a sajátjaival, Alice és Bob külön közös titkokat kapnak. Az Ed25519 verifikáció meghibásodik, mert a transzkript módosult. Ha Eve egy korábban érvényes teljes transzkriptet újraküld, az aláírás még helyes lehet; ezért külön munkamenet-frissesség és kulcs megerősítés kell. A vázlat nem helyettesíti a szabványos TLS vagy SSH implementációt. :3
+.SH
+A TLS 1.3 handshake és record réteg
+.PP
+A TLS 1.3 handshake során a kliens és a szerver üzeneteket cserél, köztük key share értékeket, majd a szerver tanúsítványát és befejező üzeneteit. A kulcsütemezés HKDF alapú származtatást használ. A handshake transzkriptje meghatározza a későbbi kulcsokat; a Finished üzenetek kulcs megerősítést adnak. A record réteg ezután AEAD-del védi az alkalmazási adatokat.
+.PP
+A jelenlegi specifikáció az RFC 9846, a korábbi RFC 8446 történeti és RFC 9846 által elavult. A TLS 1.0 és 1.1 az RFC 8996 szerint deprecated. Egy új rendszerben ezeket nem szabad engedélyezni csak azért, mert egy régi kliens még támogatja őket. A kompatibilitási lista explicit és időben korlátozott legyen.
+.PP
+A TLS 1.3 efemér kulcscseréje előre titoktartást adhat a korábbi munkamenetekhez, ha a privát efemér állapotot megfelelően törlik. A statikus kulcs önmagában nem ad ugyanilyen tulajdonságot. A forward secrecy nem azt jelenti, hogy a végpont kompromittálódása lehetetlen; csak azt korlátozza, hogy a későbbi kulcs kiszivárgása automatikusan az összes korábbi munkamenetet felfedi.
+.PP
+A szerverhitelesítés tipikusan tanúsítványon alapul, a klienshitelesítés pedig külön beállítható. A handshake üzenetei nem mindegyike aláírás: a transzkript és a Finished együtt adja a kulcsállapot hitelesítését. Ezért nem szabad azt hinni, hogy minden TLS üzenet külön digitális aláírással rendelkezik.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Handshake elem@Mit ad@Rossz értelmezés
+Key share@Efemér kulcsanyag@Statikus forward secrecy
+Certificate@Nyilvános kulcs bindingje@A teljes handshake aláírása
+Finished@Kulcs megerősítés@Nyers üzenet titkosítása
+Record AEAD@Az alkalmazási adat védelme@Visszajátszás elleni bizonyíték
+.TE
+.ps 10
+.vs 12
+.SH
+Az SSH hoszt- és felhasználói kulcsai
+.PP
+Az SSH két külön kulcstípust használ. A hosztkulcs azt hitelesíti, hogy a szerver a várt gép; a felhasználói kulcs a kliens azonosítását szolgálja. Ha a hosztkulcs ismeretlen, az első csatlakozás trust on first use elve alapján dönthet, de ez nem azonos egy előre hitelesített identitással.
+.PP
+A known hosts állomány vagy más hosztkulcs-nyilvántartás megakadályozhatja, hogy egy aktív támadó az első csatlakozáskor a saját kulcsát adja ki. Ha a nyilvántartás üres vagy könnyen írható, a TOFU védelem gyenge. A hosztkulcs rotációja ezért külön incidens lehet, nem rutinszerű fájlcsere.
+.PP
+A felhasználói nyilvános kulcs hitelesítése nem helyettesíti a hoszt hitelesítését. Egy kliens lehet, hogy a helyes felhasználói kulccsal csatlakozik, de egy hamis szerverhez. Fordítva, egy hiteles szerverhez való csatlakozás sem bizonyítja, hogy a kliensazonosítás erős. A két bizalmi döntést külön kell naplózni és review-olni.
+.PP
+A munkamenet kulcsok a handshake után származtatódnak, és az SSH csatornái hitelesített, titkosított adatfolyamot adnak. A jelszavas hitelesítés esetén a jelszót nem szabad kulcsként közvetlenül használni vagy naplóba írni. A kulcsalapú hitelesítés sem mentesíti a privát kulcs tárolását és a rotációt a felelősség alól. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+SSH kulcs@Mit hitelesít@Tipikus hiba
+Hosztkulcs@A szerver identitását@Ismeretlen kulcs vak elfogadása
+Felhasználói kulcs@A kliens identitását@Privát kulcs megosztása
+Munkamenet kulcs@Az adatfolyam védelmét@Hosszú távú kulcs újra
+.TE
+.ps 10
+.vs 12
+.SH
+Hibrid titkosítás és kulcsbinding
+.PP
+A hibrid titkosításnál a nyilvános kulcsú művelet csak a szimmetrikus kulcs vagy közös titok létrehozását segíti. Az adatokat gyors AEAD védi. Ez azért hatékony, mert a nyilvános kulcsú műveletek általában költségesebbek a tömeges titkosításnál. A hatékonyság nem mentesít a helyes kulcsbinding és hitelesítés alól.
+.PP
+Egy kulcs becsomagolásakor a wrapszettnek kötve kell lennie a címzetthez, a protokoll verzióhoz és a kontextushoz. Ha ugyanaz a becsomagolt kulcs másik szolgáltatásban is érvényes, egy protokollhiba keresztprotokoll-támadást eredményezhet. Az AEAD associated data mezője ilyenkor a fejlécet, a verziót és a kulcsazonosítót is hitelesítheti.
+.PP
+A nyilvános kulcsú titkosítás és az aláírás nem felcserélhető. Az OAEP-es RSA titkosítás bizalmasságot ad a címzettnek, az RSA-PSS aláírás pedig a küldő privát kulcsának birtoklását igazolja. Ha egy rendszer mindkettőt ugyanazzal a kulccsal végzi, a műveletek célja keveredhet. A kulcsfelhasználási korlátok és külön kulcspárok itt is kötelezőek.
+.PP
+A hibrid séma forward secrecy tulajdonsága attól függ, hogy efemér kulcsokat használnak-e. A statikus nyilvános kulcsos kulcsbecsomagolás önmagában nem ad előre titoktartást. Ha előre titoktartás kell, a kulcscserének efemér állapotot és biztonságos törlést is tartalmaznia kell. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Lépes@Feladat@Hiányzó védelem példája
+Nyilvános kulcs binding@A címzett vagy küldő azonosítása@Ismeretlen kulcs
+Kulcsbecsomagolás@Szimmetrikus kulcs átadása@Kontextus nélkül újrafelhasználható
+AEAD@Adatbizalmasság és sértetlenség@Transzkript vagy frissesség nélkül
+Kulcs megerősítés@Ugyanaz az állapot@Unknown key share
+.TE
+.ps 10
+.vs 12
+.SH
+Frissesség, visszajátszás és állapotgépek
+.PP
+A visszajátszás elleni védelem állapotot igényel. A sorozatszámnak monotonak és egyedinek kell lennie egy munkameneten belül; az ablakos ellenőrzés engedélyezhet kis késést, de korlátoznia kell az elfogadott tartományt. Az időbélyeg egyszerűbb lehet, de az óraeltérés és az újraindítás külön kezelendő.
+.PP
+A nonce egyedisége nem ugyanaz, mint a frissesség. Egy nonce megakadályozhatja az AEAD kulcs újrahasználatát, de egy korábbi, helyesen hitelesített üzenet még visszajátszható lehet. A protokoll ezért külön sorozatszámot, munkamenet-azonosítót vagy időbélyeget kell vezessen. A kulcs megerősítés sem pótolja a későbbi üzenetek frissességét.
+.PP
+Az állapotgép legyen egyértelmű: várakozás, handshake, kulcs megerősítés, adatátvitel és lezárás. Hiba esetén tiltott átmenet történjen. Egy üzenet ne ugorjon át a handshake-en, és egy lezárt munkamenet ne fogadjon el új adatot anélkül, hogy új kulcsállapotot hozna létre. A fail closed elv itt különösen fontos.
+.PP
+A crash recovery során a tartós állapotnak meg kell akadályoznia a nonce és sorozatszám újrahasználatát. Ha ez nem garantálható, a munkamenetet új kulcscsal kell kezdeni. A régi állapot visszaállítása kényelmes lehet, de kriptográfiailag gyakran cooked. A biztonságos újraindítási szabály legyen dokumentálva és tesztelve. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Állapot mező@Védett tulajdonság@Rossz megvalósítás
+Munkamenet azonosító@A transzkript kötés@Üres vagy állandó azonosító
+Sorozatszám@Az üzenet frissessége@Visszaállítható számláló
+Nonce@Az AEAD kulcs egyedi használata@Ugyanaz kulcs alatt kétszer
+Állapot@Az engedélyezett átmenetek@Handshake kihagyása
+.TE
+.ps 10
+.vs 12
+.SH
+Downgrade és protokoll-összeállítás
+.PP
+A downgrade támadásnál a támadó a biztonságosabb verzió helyett régebbit vagy gyengébb algoritmust kényszerít ki. A verziótárgyalás önmagában nem elég, mert a kapott lista manipulálható. A handshake transzkriptnek kötve kell lennie a kiválasztott verzióhoz és paraméterekhez, a helyi házirendnek pedig tiltania kell a nem engedélyezett kombinációkat.
+.PP
+A protokollbiztonság nem a legjobb algoritmus erejétől, hanem a teljes lánctól függ. Ha a hitelesítés hiányzik, az erős AEAD csak a támadó kulcsához kötött üzenetet véd. Ha a transzkript nincs hitelesítve, a paraméterek cserélhetők. Ha a frissesség hiányzik, egy korábbi transzkript újra játszható. :3
+.PP
+A saját protokollok írása helyett szabványos TLS vagy SSH implementációt kell használni, ha a követelmények beleillenek. Ha külön protokoll kell, a tervezést szabványos építőkövekre, formális review-ra és negatív tesztekre kell alapozni. A library név önmagában nem bizonyítja a helyes összeállítást.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Összeállítási hiba@Következmény@Kötelező ellensúly
+Hiányzó hitelesítés@MITM kulcscsere@Hitelesített nyilvános kulcsok
+Hitelesítetlen transzkript@Paramétercsere@Transzkript hash és Finished
+Hiányzó frissesség@Visszajátszás@Sorozatszám vagy munkamenet állapot
+Régi verzió engedélyezése@Downgrade@Explicit tiltólista és házirend
+.TE
+.ps 10
+.vs 12
+.SH
+Megvalósítás és FIPS kontextus
+.PP
+Egy protokoll szabványos leírása nem azonos egy FIPS által validált kriptográfiai modullal. A TLS specifikáció RFC szinten definiálja a műveletet; a konkrét library modulja lehet CMVP-tanúsítvánnyal vagy anélkül. A megfeleléshez a modul, az algoritmus, az üzemmód és a konfiguráció együtt azonosítandó.
+.PP
+Az X25519 és az Ed25519 széles körben használt, de nem lesznek automatikusan FIPS-jóváhagyott algoritmusok attól, hogy egy library tartalmazza őket. Ha jóváhagyott algoritmus kötelező, a konkrét szabvány és modul státuszát kell ellenőrizni. A FIPS 140-3 nem helyettesíti a helyes protokolltervezést, és a protokoll név sem bizonyít modulhitelesítést.
+.PP
+A posztkvantum irányban a FIPS 203 az ML-KEM kulcsbeágyazást szabályozza. Egy hibrid migráció esetén a klasszikus és posztkvantum kulcscsere kombinálható, de a transzkript, a kulcsszármaztatás és a kompatibilitás külön tervezést igényel. Nem szabad csak egy új algoritmust behelyettesíteni a handshake egy lépéseibe. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Ellenőrzési szint@Mit kell azonosítani
+Protokoll@Verzió, transzkript és állapotgép
+Algoritmus@Kulcs, üzemmód és paraméter
+Modul@Implementáció és CMVP-státusz
+Alkalmazás@Konfiguráció, kulcskezelés és házirend
+.TE
+.ps 10
+.vs 12
+.SH
+A protokoll specifikáció kötelező elemei
+.PP
+Egy protokoll leírásának meg kell határoznia a szereplőket, a védendő adatokat és a bizalmi határokat. Ezután pontosan rögzíteni kell minden üzenet mezőit, sorrendjét és hibakezelését. A „ciphertext” önmagában nem specifikáció: hossz, kódolás, verzió és asszociált adat nélkül a másik fél nem tudja, mit fogadjon el.
+.PP
+A kulcskezelési résznek meg kell mondania, melyik fél generál, melyik tárol és melyik töröl. A munkamenet kulcsok származtatásához a transzkript hash-ét és a szerepeket kell használni. A privát efemér állapotot a munkamenet végén törölni kell, de a régi kulcsok megőrzése csak akkor megengedett, ha a házirend ezt kifejezetten megköveteli.
+.PP
+A frissességi résznek egyértelműen le kell írnia a sorozatszámot, az ablakot vagy az időbélyeget. A crash utáni viselkedés szintén kötelező elem. Ha az állapot visszaállítható és nonce újrahasználódhat, a rendszernek új kulcscsal kell indulnia, nem szabad csendben folytatnia a régi kulccsal.
+.PP
+A hibakezelésnek fail closed kell lennie. A verifikációs hiba nem adhat részleges handshake állapotot, és a külső üzenet ne árulja el, melyik kriptográfiai lépés hibázott. A belső napló kulcsazonosítót és hibakódot tartalmazhat, de privát kulcsértéket nem. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Specifikációs rész@Kötelező tartalom@Hiány következménye
+Szereplők@Identitás és bizalmi határ@Unknown key share
+Üzenetek@Mezők, sorrend és kódolás@Kódolási eltérés
+Kulcsok@Származtatás és törlés@Rossz kulcsbinding
+Frissesség@Sorozatszám vagy időbélyeg@Visszajátszás
+Hibák@Fail closed viselkedés@Részleges elfogadás
+.TE
+.ps 10
+.vs 12
+.SH
+Kulcsszármaztatás és doménszétválasztás
+.PP
+A HKDF két lépése az extract és az expand. Az extract egy tömörített kulcsanyagot hoz létre, az expand pedig különböző célokra származtat kulcsokat. A salt nem feltétlenül titok, de az info mezőnek egyértelműen azonosítania kell a protokollt, a munkamenetet és a kulcscélt. Ugyanaz IKM különböző info értékekkel külön kulcsokat ad.
+.PP
+A transzkript hash kötés megakadályozza, hogy a handshake egyik üzenete cserélhető legyen anélkül, hogy észrevennék. A küldő és fogadó szerepeinek külön doménnel kell rendelkezniük. Ha ugyanaz a kulcs mindkét irányban használatos, egy tükrözött üzenet visszajátszható lehet. Az irányonkénti kulcsszármaztatás egyszerűbb állapotot ad.
+.PP
+A nyers X25519 közös titok nem végső munkamenet kulcs. Először a protokoll specifikus KDF-nek kell feldolgoznia, majd külön kulcsokat kell származtatnia az AEAD-hez és a kulcs megerősítéshez. Ha egy implementáció kihagyja ezt a lépést, a közös titok közvetlen felhasználása cooked megoldás.
+.PP
+A kulcs megerősítés bizonyítja, hogy mindkét fél ugyanazt az állapotot számolta. Nem bizonyítja viszont, hogy a korábbi üzenetek nem játszhatók vissza. Ezért a handshake befejezése után is szükség van frissességi állapotra. A két mechanizmus nem helyettesíti egymást, hanem kiegészíti. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Kulcsszármaztatási elem@Mit köt@Rossz megoldás
+IKM@A közös titok vagy kulcsanyag@Nyers közvetlen AEAD használat
+Salt@Az extract bemenete@Titoknak tekinteni automatikusan
+Info@A protokoll és kulcscél@Üres vagy állandó info
+Transzkript hash@A handshake állapota@Hiányzó kötés
+Irány@A küldő és fogadó szerepe@Azonos kulcs mindkét irányban
+.TE
+.ps 10
+.vs 12
+.SH
+Negatív tesztmátrix és review
+.PP
+A pozitív teszt csak azt mutatja, hogy a helyes sorozat működik. A negatív teszteknek aktív támadó képességeit kell modellezniük. A MITM esetben a nyilvános kulcsokat cseréljük ki; a replay esetben egy korábbi transzkriptet küldünk újra; a downgrade esetben régi verziót vagy gyengébb algoritmust kényszerítünk ki.
+.PP
+Egy másik tesztcsoport a kulcsbindinget vizsgálja. A rossz szerep, a csonkított transzkript és a hibás kulcsazonosító mind elutasítandó. A crash tesztnek azt kell megmutatnia, hogy újraindítás után nem használják újra ugyanazt a nonce-t ugyanazzal a kulccsal. A tesztek soha ne tartalmazzanak valódi kulcsot vagy távoli rendszert.
+.PP
+A review során a specifikációt és a megvalósítást együtt kell nézni. Ha a dokumentáció tiltja egy átmenetet, de a kód engedélyezi, a protokoll cooked. Ha a library hibaállapotát a kód figyelmen kívül hagyja, a fail closed ígéret nem teljesül. A független review és a negatív teszteredmények együtt adják a bizonyítékot. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Negatív teszt@Várt eredmény@Mit bizonyít
+MITM kulcscsere@Elutasítás@Hitelesítés működik
+Újraküldött transzkript@Elutasítás@Frissességi állapot
+Downgrade verzió@Elutasítás@Verzió házirend
+Rossz szerep vagy irány@Elutasítás@Doménszétválasztás
+Crash után@Új kulcs vagy hiba@Nonce újrahasználat megakadályozása
+.TE
+.ps 10
+.vs 12
+.SH
+Interoperabilitás és állapotvédelem
+.PP
+A különböző implementációk között a bájt szintű kódolás és a hibaállapot is kompatibilis kell legyen. Egy sikeres handshake más library-vel nem bizonyítja, hogy a frissességi állapot ugyanaz. Az interoperabilitási teszt ezért a teljes munkamenetet figyelje, nem csak az első üzenetet.
+.PP
+A zárt állapot segíthet megakadályozni a handshake kimaradását. Ha egy kliens a Finished előtt alkalmazási adatot küld, azt el kell utasítani. Ha egy munkamenet lezárul, a régi kulcs ne legyen újra aktiválható anélkül, hogy a házirend ezt engedné. Az állapotgép review-ja ezért a kriptográfiai review része.
+.PP
+A naplózás legyen elég részletes a diagnosztikához, de ne tartalmazzon kulcsot vagy érzékeny üzenetet. A handshake hash és a kulcsazonosító általában kevésbé érzékeny, mint a privát állapot. A napló integritása és a hozzáférés szintén a protokoll biztonsági határainak része. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Interoperabilitási eset@Ellenőrzés@Elfogadási feltétel
+Két library@Teljes handshake és records@Azonos kulcsállapot
+Csonkított üzenet@Hibaállapot@Nincs részleges elfogadás
+Lezárt munkamenet@Új adat kísérlet@Elutasítás
+Napló@Kulcsazonosító és hiba@Nincs privát állapot
+.TE
+.ps 10
+.vs 12
+.SH
+Protokoll review és incidens válasz
+.PP
+A review első kérdése a fenyegetési modell. Meg kell határozni, hogy a hálózat passzív vagy aktív, a végpontok megbízhatóak-e, és mely kulcsok kompromittálódása számít incidensnek. Ezután a handshake specifikációját, a kulcsszármaztatást, a frissességi állapotot és a konfigurációt kell sorban ellenőrizni.
+.PP
+A review második része a parser és a hibaállapot. A csonkított hossz, a felesleges mező és a rossz kódolás mind elutasítandó. Ha két implementáció eltérően értelmezi ugyanazt a bájtfolyamot, az interoperabilitási hiba biztonsági rés lehet. A teszteléshez ártalmatlan tesztvektorok kellenek, nem éles kulcsok.
+.PP
+Incidens esetén először le kell zárni a gyanús munkameneteket. A transzkript metaadatait, a kulcsazonosítókat és a hibaidőpontokat meg kell őrizni. Ezután meg kell határozni, hogy rotáció, visszavonás vagy új kulcscsal való újraindítás szükséges. A napló soha ne tartalmazzon privát kulcsértéket vagy a védett üzenet teljes tartalmát.
+.PP
+A rendelkezésre állást sem szabad figyelmen kívül hagyni. A hosszú időtúllépés és a korlátozott újrapróbálkozás csökkentheti a szolgáltatásmegtagadást, de nem szabad gyenge kriptográfiai fallbackkel helyettesíteni. A fail closed viselkedés lehet nehézkes, de egy megkerült hitelesítésnél sokkal jobb. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Review kérdés@Elvárt bizonyíték@Hiba esetén
+Fenyegetési modell@Aktív és passzív képességek@Hiányzó MITM elemzés
+Kulcsszármaztatás@Transzkript és szerep kötés@Nyers közös titok
+Frissesség@Tartós sorozatszám vagy munkamenet@Visszajátszás
+Parser@Egységes hossz és kódolás@Részleges elfogadás
+Incidens@Kulcsverzió és lezárt munkamenet@Bizonyíték törlése
+.TE
+.ps 10
+.vs 12
+.SH
+Dokumentációs minimum
+.PP
+A protokoll specifikációjának verziója, tulajdonosa és felülvizsgálati dátuma legyen egyértelmű. Rögzíteni kell az algoritmus azonosítókat, a bájt szintű sorozatot, az állapotátmeneteket és a kulcs életciklusát. Egy változás új verziószám és új doménszétválasztás nélkül tilos; a régi és új munkameneteket nem szabad összekeverni.
+.PP
+A módosítás elfogadásához negatív teszteredmények és független review kellenek. A dokumentációban szerepeljen a támadási modell, a kompatibilitási korlátok és az incidenskezelés is. A privát kulcs vagy éles üzenet soha ne legyen melléklet. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Dokumentum mező@Kötelező tartalom
+Verzió és tulajdonos@A felelősség és változáskövetés
+Tesztbizonyíték@Negatív és interoperabilitási eredmények
+Incidensterv@Rotáció, visszavonás és bizonyítékmegőrzés
+.TE
+.ps 10
+.vs 12
 .SH
 Biztonsági határok
 .PP
-Ne írjunk házi protokollt. A régi verziók engedélyezése, a hitelesítés kihagyása vagy a kulcsújrafelhasználás mind downgrade- vagy MITM-lehetőség. A Signal double ratchet és a PGP web of trust csak áttekintésként szerepel; nem helyi labor.
+Ne írjunk házi protokollt. A régi verziók engedélyezése, a hitelesítés kihagyása vagy a kulcsújrafelhasználás mind downgrade- vagy MITM-lehetőség. A Signal double ratchet és a PGP web of trust csak áttekintésként szerepel; nem helyi labor. A TLS és SSH példák nem futtatandó parancsok.
+.PP
+A fejezet nem használ valódi kulcsot, jelszót vagy távoli hosztot. A hibrid vázlat nem teljes protokoll, és nem szabad éles rendszerbe másolni. A biztonságos út a szabványos implementáció, a helyes konfiguráció és a független review. :3
 .PP
 :3 btw, a protokoll biztonsága a leggyengébb lépéstől függ.
 .SH
 Gyakorlatok
 .TP
 1
-Miért nem elég a nyilvános kulcscsere hitelesítés nélkül? Megoldás: aktív MITM be tud avatkozni.
+Egy hibrid protokollban Alice és Bob efemér X25519 kulcsokat cserélnek, de nem hitelesítik a transzkriptet. Miért tud Eve aktív MITM-ként beavatkozni, és milyen lépések kellenének a védelemhez?
+Megoldás: Eve a saját efemér kulcsait cserélheti ki, így Alice-szel és Bobbal külön közös titkokat hoz létre. Hitelesített nyilvános kulcsok, a teljes transzkript aláírása vagy más erős hitelesítés, HKDF kontextus és kulcs megerősítés szükséges. A frissességhez külön munkamenet- és sorozatszám-állapot is kell.
 .TP
 2
-Mi a downgrade támadás? Megoldás: a biztonságosabb protokollverzió helyett régebbit kényszerít ki.
-.TP
-3
-Mi a hibrid titkosítás előnye? Megoldás: a nyilvános kulcsú kulcscsere és a gyors szimmetrikus titkosítás kombinációja.
+Egy TLS kliens elfogadja a TLS 1.0-t, ha a szerver csak azt támogatja, és a handshake transzkript nem köti a verziót egy házirendhez. Mi a downgrade kockázata, és hogyan kellene a kliensnek viselkednie?
+Megoldás: a kliensnek el kell utasítania a TLS 1.0-t és fail closed kell lennie. A verziót és a paramétereket a transzkriptnek hitelesítenie kell, a helyi házirendnek pedig tiltania kell a régi protokollt. A kompatibilitás kedvéért való engedélyezés nem biztonságos megoldás; külön, korlátozott migrációs eljárás szükséges.
 .SH
 Összefoglaló
 .PP
-A protokoll a teljes lánc: hitelesítés, kulcscsere, KDF, AEAD és frissesség. A lépések sorrendje is biztonsági döntés. :3
+A protokoll a teljes lánc: hitelesítés, kulcscsere, KDF, AEAD és frissesség. A lépések sorrendje és a transzkript kötés is biztonsági döntés. :3
