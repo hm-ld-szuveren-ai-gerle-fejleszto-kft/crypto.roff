@@ -27,6 +27,127 @@ A tervezési lépések: threat model, formátumspecifikáció, kulcs- és nonce-
 .PP
 Tesztmátrix: módosított bájt → elutasítás; csonkított fájl → elutasítás; rossz kulcs → elutasítás; azonos nonce újrahasználata → tilos; jogos visszafejtés → sikeres.
 .SH
+A capstone követelményei és threat modelje
+.PP
+A capstone célja egy kis fájleszköz biztonsági terve, nem egy házi kriptográfiai primitív. A bemenet egy nyílt szöveg vagy adatbájt-sorozat, a kimenet pedig egy verziózott, hitelesített titkosított fájl. A threat modelben a hálózat és a tároló nem megbízható, a végpont a modellben megbízható, de a kulcsmásolat és a napló külön kockázat.
+.PP
+A biztonsági célok: bizalmasság, sértetlenség, hitelesítés és frissesség. A visszajátszás elleni védelemhez munkamenet-azonosító vagy számláló kell, mert az AEAD önmagában nem biztosítja a frissességet. A downgrade ellen minimális verziót és hitelesített verziótárgyalást kell megadni.
+.PP
+A capstone nem futtat library-t. A vendor/libsodium/src/libsodium/crypto_secretbox/crypto_secretbox_easy.c forrását olvassuk referentaként: a MAC és a ciphertext logikai rétege elkülönül, a hitelesítés pedig a visszafejtés előtt ellenőrizendő. A forráskód-olvasás a tervezés bizonyítéka, nem futtatandó lépés.
+.SH
+A fájlformátum tervezése
+.PP
+A formátum legyen explicit és verziózott. Javasolt mezők: magic, verzió, kulcs-azonosító, nonce, ciphertext és tag. A magic a formátum azonosítója, a verzió a későbbi migráció alapja, a kulcs-azonosító pedig a kulcsrotációhoz kell, de maga a kulcs nem szerepelhet benne.
+.PP
+A nonce egyedi és a visszafejtéshez szükséges, ezért a fájlfejlécben lehet tárolni. Az egyediséget nem a mező jelenléte biztosítja, hanem a generálási szabály. A tag a hitelesítő, a ciphertext pedig a titkosított adat. A mezők sorrendjét és hosszát dokumentálni kell, különben a parser hibásan értelmezheti a bemenetet.
+.PP
+A formátum nem tartalmazhat valódi kulcsot, jelszót vagy naplózott nyílt szöveget. A kulcs-azonosító csak hivatkozás lehet egy biztonságos kulcstárba. Ha a formátumot később bővíteni kell, a régi verziót továbbra is értelmezni kell, de a nem támogatott verziót fail closed módon el kell utasítani.
+.nf
+magic | version | key_id | nonce | ciphertext | tag
+A hosszak és a kódolás a specifikációban rögzítendők.
+.fi
+.SH
+A protokoll sorrendje
+.PP
+Először készíts threat modellt és formátumspecifikációt. Másodszor generálj kulcsot hiteles véletlen forrásból, harmadszor egyedi noncét. Negyedszer titkosíts bevált AEAD API-val vagy encrypt-then-MAC szerkezettel. Ötödször írd ki a fejlécet és a tag-et. Visszafejtéskor először ellenőrizd a formátumot és a hitelesítőt, csak ezután olvasd a nyílt szöveget.
+.PP
+A kulcsokat cél szerint különítsd el: ne ugyanazt a kulcsot használd titkosításra, hitelesítésre és aláírásra. A munkamenet-azonosító és a számláló a frissességet védi. A kulcsrotáció új kulcsot ad, a visszavonás érvényteleníti a régit; a két fogalmat nem szabad összekeverni.
+.nf
+key = os_random(key_size)
+nonce = os_random(nonce_size)
+ciphertext, tag = vetted_aead_encrypt(key, nonce, plaintext, aad)
+write(magic, version, key_id, nonce, ciphertext, tag)
+.fi
+A pseudokód csak a lépéseket mutatja. A vetted_aead_encrypt helyén engedélyezett library API vagy dokumentált eljárás állhat; a könyv nem ír házi primitívet.
+.SH
+Hibakezelés és fail closed
+.PP
+A visszafejtés első lépése a hossz és a formátum ellenőrzése. Ha a fájl csonkított vagy a verzió nem támogatott, az eredmény hiba. Ezután a hitelesítőt ellenőrizni kell; ha érvénytelen, ne adj ki nyílt szöveget és ne folytasd egy kevésbé biztonságos móddal.
+.PP
+A külső hibaüzenet legyen egységes, a napló viszont az eseményt rögzítheti. A kulcs, a teljes tag és a nyílt szöveg nem kerülhet a naplóba. A padding oracle elkerüléséhez a hibák válasza nem szivároghat. A fail closed elv itt azt jelenti, hogy a hiba nem automatikus fallback.
+.PP
+A kulcsvesztés és a kompromittálódás külön eset. A vesztés elérhetőségi problémát okoz, a kompromittálódás bizalmassági és hitelesítési kockázatot is. A visszaállítási eljárásnak tartalmaznia kell a visszavonást, a rotációt és az észlelést.
+.SH
+Negatív tesztmátrix
+.PP
+A tesztmátrix legalább ezeket tartalmazza: érvényes fájl visszafejtése sikeres; módosított bájt elutasítás; csonkított fájl elutasítás; rossz kulcs elutasítás; rossz formátum elutasítás; ismétlődő üzenet elutasítás; ismétlődő nonce tilos. Minden esethez rögzítsd a várt eredményt és a napló tartalmát.
+.PP
+A teszt nem csak a kriptográfiai függvényt, hanem a teljes feldolgozási útvonalat kell elérje. A pozitív teszt önmagában nem bizonyítja a hibakezelést. A library futtatása nem kötelező a könyvben, de ha engedélyezett, a teszteket ténylegesen le kell futtatni és az eredményt dokumentálni.
+.SH
+Review és karbantartás
+.PP
+A review előtt ellenőrizd a threat modellt, a formátumot, a kulcskezelést és a hibakezelést. Utána olvasd a forráskódot és a negatív teszteket. A dependency frissítésnél készíts rollback tervet. A vendored snapshot nem automatikusan aktuális; a biztonsági frissítéseket külön kell követni.
+.PP
+A karbantartási naplóban szerepeljen a verzió, a dátum, a változás oka és a maradék kockázat. A protokoll vagy formátum módosításakor a régi verzió kompatibilitását is meg kell vizsgálni. A review nem egyetlen zöld teszt, hanem ismételhető folyamat. :3 btw, a dokumentáció nélkül a biztonság csak feltételezés.
+.SH
+Bővítési lehetőségek engedéllyel
+.PP
+Az Argon2id, bcrypt vagy más jelszó-KDF bővítés külön feladat. Először a felhasználási esetet kell meghatározni: jelszó tárolása vagy kulcsszármaztatás. A libsodium használata szintén külön engedélyt igényel, ha fordítani vagy futtatni akarod. A könyv alapértelmezése a forráskód-alapú tervezés marad.
+.PP
+A PQC bővítésnél a FIPS 203, 204 és 205 szabványokat külön kell értékelni. A library támogatottsága nem automatikus, ezért ne írj házi posztkvantum-primitívet. A hibrid migráció verziózását és downgrade-védelmét is dokumentálni kell.
+.SH
+Komplett capstone munkafüzet
+.PP
+A munkafüzet célja, hogy a tervezés minden lépése ellenőrizhető legyen. A feladat egy helyi fájleszköz, amely titkosított és hitelesített fájlt készít. A library használata nem kötelező; a vendored forráskód és a specifikáció a referencia. A valódi kulcsok és jelszavak tiltottak.
+.PP
+Az első munkalap a követelmények listája. A bizalmasság azt jelenti, hogy csak a jogosult kulcsbirtokos olvashatja az adatot. A sértetlenség azt, hogy a módosítás észlelhető. A hitelesítés azt, hogy a küldő azonosítható. A frissesség azt, hogy a régi üzenet nem játszható vissza.
+.PP
+A második munkalap a threat model. A hálózat és a tároló nem megbízható, a végpont a modellben megbízható, de a kulcsmásolat és a napló külön kockázat. A támadó passzív módon olvashat, aktív módon módosíthat, visszajátszhat vagy downgrade-et kényszeríthet ki.
+.PP
+A harmadik munkalap a formátum. A magic azonosítja a formátumot, a verzió a migrációt, a key_id a kulcsrotációt, a nonce a visszafejtést, a ciphertext a titkosított adatot, a tag a hitelesítőt jelöli. A hosszokat és a kódolást külön specifikálni kell.
+.PP
+A negyedik munkalap a kulcskezelés. A kulcs hiteles véletlen forrásból származik, korlátozott hozzáféréssel tárolandó és cél szerint elkülönítendő. A nonce egyedi, a munkamenet-azonosító friss. A rotáció új kulcsot ad, a visszavonás érvényteleníti a régit.
+.PP
+Az ötödik munkalap a protokoll sorrendje. Először threat model és formátum, másodszor kulcs és nonce generálás, harmadszor AEAD vagy encrypt-then-MAC, negyedszer fejléc és tag írása, végül visszafejtés hitelesítéssel. A hiba esetén fail closed viselkedés kell.
+.PP
+A hatodik munkalap a tesztmátrix. Érvényes fájl sikeres; módosított bájt elutasítás; csonkított fájl elutasítás; rossz kulcs elutasítás; rossz formátum elutasítás; visszajátszott üzenet elutasítás; ismétlődő nonce tilos. Minden esethez naplózott bizonyíték kell.
+.PP
+A hetedik munkalap a review. A threat modellt, a formátumot, a kulcskezelést, a hibakezelést és a dependency változásokat külön kell ellenőrizni. A rollback terv kötelező a frissítésnél. A maradék kockázatot a döntéshozó nevezi meg.
+.SH
+A capstone mezőleírása
+.TP
+Magic
+A formátum azonosítója; a parsernek ellenőriznie kell, hogy ismeri-e.
+.TP
+Version
+A formátum verziója; a nem támogatott verzió fail closed módon elutasítandó.
+.TP
+Key ID
+A kulcsrotációhoz használt hivatkozás; maga a kulcs nem szerepelhet benne.
+.TP
+Nonce
+Egyedi véletlen vagy protokoll által meghatározott érték; az újrahasználata tilos.
+.TP
+Ciphertext
+A titkosított adat; a hosszát és a kódolását dokumentálni kell.
+.TP
+Tag
+A hitelesítő; a visszafejtés előtt ellenőrizendő, konstans idejű összehasonlítással.
+.SH
+A capstone protokoll-lépéseinek részletei
+.PP
+A kulcs generálásakor a véletlen forrás hitelessége a elsődleges. A gyenge seed vagy determinisztikus generátor nem javítható szép kimenettel. A kulcsot csak a szükséges helyen szabad tárolni, és a másolatokat is kezelni kell.
+.PP
+A nonce generálásakor az egyediséget és a frissességet kell biztosítani. A véletlen nonce is problémás lehet, ha túl sok üzenet készül ugyanazzal a kulccsal. A kulcsrotáció és a munkamenet-azonosító csökkenti a kockázatot, de nem helyettesíti a helyes nonce-kezelést.
+.PP
+A titkosításkor a bevált AEAD API vagy encrypt-then-MAC konstrukció használható. A kapcsolódó adatot, például a verziót vagy a munkamenet azonosítóját is hitelesíteni kell. A nyers CBC önmagában nem hitelesít, ezért nem elfogadható biztonságos alap.
+.PP
+A visszafejtéskor először a formátumot és a hosszt ellenőrizzük, majd a hitelesítőt. Ha bármelyik hibás, ne adjunk ki nyílt szöveget. A külső hiba egységes, a napló csak az eseményt rögzíti. A padding oracle elkerülése itt is kötelező.
+.SH
+A capstone teszteseteinek részletei
+.PP
+Az érvényes esetben a fájl visszafejtése sikeres, és a nyílt szöveg megegyezik a bemenettel. A módosított bájtos esetben a hitelesítés érvénytelen, ezért elutasítás kell. A csonkított esetben a hossz ellenőrzése megállítja a feldolgozást.
+.PP
+A rossz kulcs esetén a hitelesítés szintén érvénytelen. A rossz formátum esetén a parser nem folytathatja a visszafejtést. A visszajátszott üzenet esetén a munkamenet-állapotnak el kell utasítania a második feldolgozást.
+.PP
+A naplóban csak az esemény azonosítója és az eredmény kódja szerepelhet. A kulcs, a teljes tag és a nyílt szöveg tilos. A teszt akkor bizonyíték, ha a valódi feldolgozási útvonalat éri el, nem csak egy elszigetelt függvényt.
+.SH
+A capstone review-jegyzőkönyve
+.PP
+A jegyzőkönyv első sora a kérdés és a modell verziója. A második a threat model és a bizalmi határok. A harmadik a formátum, a kulcskezelés és a protokoll lépései. A negyedik a tesztek és eredményeik, az ötödik a maradék kockázat és a felelősök.
+.PP
+A review nem zárul le automatikusan egy zöld teszttel. A dependency frissítés rollback nélkül magasabb kockázat. A vendored snapshot nem automatikusan aktuális; a biztonsági frissítéseket külön kell követni. :3 btw, a dokumentáció a védelem része.
+.SH
 Biztonsági határok
 .PP
 Ne írj házi AES-, RSA- vagy protokollprimitívet. A valódi kulcsok és jelszavak tiltottak; a távoli host nem része a labornak. Ha libsodiumot vagy más library-t mégis használni akarsz, külön engedély és fordítási teszt kell.
@@ -43,6 +164,204 @@ Miért kell negatív teszt a csonkított fájlra? Megoldás: hogy a rövid bemen
 .TP
 3
 Milyen bővítés kell Argon2idhez vagy libsodiumhoz? Megoldás: külön függőség-engedély, forrásreview és futtatási teszt.
+.SH
+Capstone munkafüzet: feladat, deliverable és elfogadás
+.PP
+A korábbi capstone-vázlatot most teljes munkafüzetté bővítjük. A feladat egy kitalált helyi fájleszköz biztonsági terve: verziózott, hitelesített és visszajátszás ellen védett titkosított fájlt kell tervezni. Nem kell és nem szabad library-t telepíteni vagy futtatni. A deliverable a threat model, a formátumspecifikáció, a protokoll állapotgépe, a kulcséletciklus, a tesztmátrix és a review jegyzőkönyv.
+.TP
+1. deliverable
+A threat model nevű, verziózott dokumentum. Tartalmazza az erőforrásokat, a támadó képességeit, a bizalmi határokat és a visszajátszás illetve downgrade eseteit.
+.TP
+2. deliverable
+A fájlformátum pontos bájtszintű leírása: magic, verzió, azonosítók, nonce, hossz, ciphertext és tag. A hosszokat, az AAD-t és a parser szabályait is rögzíteni kell.
+.TP
+3. deliverable
+A titkosítási és visszafejtési állapotgép. Minden hibánál meg kell nevezni, hogy mi történik a kimenettel, a kulcsállapottal és a naplóval.
+.TP
+4. deliverable
+A kulcséletciklus: generálás, tárolás, használat, rotáció, visszavonás, törlés és visszaállítás. A valódi kulcsanyag nem lehet a munkafüzet része.
+.TP
+5. deliverable
+A negatív tesztmátrix és a review-sablon. Minden sorhoz várt eredmény, bizonyíték és felelős tartozik.
+.PP
+Az elfogadási kritérium: minden deliverable létezik és verziózott; a parser nem támogatott verziót vagy csonkított adatot fogad el; a hitelesítés a nyílt szöveg kiadása előtt történik; a visszajátszás észlelhető; a napló nem tartalmaz titkot. A szép dokumentáció önmagában nem elfogadás. :3 a munkafüzet akkor kész, ha a hibák is tudatosan vannak kezelve.
+.SH
+1. munkalap: threat model és bizalmi határok
+.PP
+A védendő erőforrás a fájl titkos és hitelesített változata, a kulcstár, a munkamenet-állapot és a napló. A támadó olvashatja a tárolt fájlokat, módosíthatja azokat, visszajátszhat régi üzenetet, és megpróbálhat downgrade-et kikényszeríteni. A végpont a modellben megbízható, de a kulcsmásolat és a napló külön kockázati határ.
+.TP
+Bizalmasság
+Csak a jogosult kulcsbirtokos olvashatja a nyílt szöveget. A titkosított fájl nyilvános tárolóban is lehet.
+.TP
+Sértetlenség és hitelesítés
+A módosított fejléc, ciphertext vagy tag észlelhető. A kulcsazonosító alapján a megfelelő kulcsot kell használni, nem pedig bármely elérhető kulcsot.
+.TP
+Frissesség
+Az AEAD önmagában nem biztosítja, hogy egy régi, de érvényes fájl ne legyen visszajátszva. A session_id és a sequence ezt a hiányzó tulajdonságot pótolja.
+.TP
+Downgrade
+A nem támogatott verzió elutasítandó. A régi módot csak külön, hitelesített és időben korlátozott migrációs út engedheti meg.
+.SH
+2. munkalap: fájlformátum specifikáció
+.PP
+A korábbi egyszerű mezőlistát most konkrét, visszajátszás-védő változattal bővítjük. Ez egy elméleti, tervezési példa, nem meglévő fájlformátum és nem teljesítendő library-követelmény. A mezők big endian kódolásúak, ha másképp nem jelezzük.
+.nf
+offset  hossz  mező és jelentése
+0       8      magic, ASCII CAPSTONE
+8       2      version, két bájt, értéke 2; bájtpár 00 02
+10      4      key_id, opakes kulcsazonosító
+14      8      session_id, munkamenet azonosító
+22      8      sequence, növekvő számláló
+30      12     nonce, 96 bites érték
+42      4      ciphertext_length, N, big endian
+46      N      ciphertext
+46+N    16     tag
+.fi
+.PP
+A fejléc hossza 46 bájt, a teljes fájl pedig 62+N bájt. Az N érték a nyílt szöveg hossza; üres fájl esetén N=0 is megengedett, ha a protokoll ezt kimondja. Az N legfeljebb 268435455 bájt lehet, hogy a hossz és a memóriaigény ne okozzon overflow-t. A parsernek pontosan ellenőriznie kell, hogy a fájlméret egyenlő 62+N értékkel; a csonkítás és a fájl végén lévő extra bájt is hiba.
+.PP
+A magic azonosítja a formátumot, a version a migráció alapja, a key_id pedig a kulcstárban lévő bejegyzésre hivatkozik. A session_id és a sequence a frissesség alapja. A nonce a visszafejtéshez szükséges, de az egyediséget nem a mező jelenléte, hanem a generálási szabály biztosítja. A ciphertext_length a ciphertext hosszát adja meg, nem a teljes fájl hosszát.
+.PP
+A kapcsolódó adat, az AAD a fejléc első 46 bájtja. Az AEAD műveletnek a fejlécet és a ciphertextet is hitelesítenie kell, a tag pedig 16 bájt. A fejléc módosítása ezért nem lehet észrevétlen. A formátum nem tartalmazhat kulcsanyagot, jelszót vagy nyílt szöveget. A key_id csak egy opakes hivatkozás; a kulcs nem lehet benne.
+.SH
+3. munkalap: protokoll és állapotgép
+.PP
+Titkosításkor először ellenőrizni kell a kulcs és a bemenet érvényességét. Ezután egy munkamenethez tartozó session_id-t és növekvő sequence értéket kell hozzárendelni, majd egyedi noncét kell generálni egy jóváhagyott véletlen forrásból és a kulcshoz kötött nyilvántartással. A nonce és a sequence értéket crash-safe módon kell kezelni: sikertelen művelet után sem szabad újra felhasználni őket; hézag megengedett.
+.PP
+Ezután a bevált AEAD API hívható a fejléc AAD-ként való megadásával. A kimenet a fejléc, a ciphertext és a tag. A fájlt csak a teljes művelet sikeres befejezése után szabad véglegessé tenni; hiba esetén nincs részleges kimenet. A visszafejtés fordítva történik: formátum és hossz ellenőrzése, kulcskeresés, frissesség ellenőrzése, tag ellenőrzése, végül a nyílt szöveg kiadása.
+.PP
+Visszafejtéskor a sequence csak akkor mehet át az állapotba, ha a hitelesítés sikeres. A feldolgozás csak nagyobb sequence értéket fogadhat el, mint az utoljára elfogadott; az azonos vagy kisebb érték visszajátszás. Ha a frissességi állapot nem elérhető, a visszajátszás-érzékeny művelet fail closed módon megáll. :3 a nonce egyedisége és a sequence frissessége nem ugyanaz a védelem.
+.nf
+titkosítás:
+    kulcs és bemenet ellenőrzése
+    munkamenet, következő számláló és egyedi nonce lefoglalása
+    AEAD titkosítás a 46 bájt fejléc AAD-ként
+    fejléc, ciphertext és tag írása csak siker után
+.fi
+.nf
+visszafejtés:
+    pontos hossz, magic, verzió és key_id ellenőrzése
+    munkamenet és számláló frissességének ellenőrzése
+    tag ellenőrzése a nyílt szöveg kiadása előtt
+    frissességi állapot rögzítése hitelesítés után
+.fi
+.SH
+4. munkalap: kulcs- és nonce-életciklus
+.PP
+A kulcs generálásához hiteles véletlen forrás kell. A tárolás minimális hozzáféréssel és cél szerinti elkülönítéssel történik; a titkosítás, hitelesítés és aláírás kulcsai nem keveredhetnek. A key_id nem titok, de a hozzá tartozó kulcsanyag szigorúan védendő.
+.TP
+Rotáció
+Az új kulcs új key_id-t kap. Az új fájlok az új kulcsot használják; a régi kulcs csak korlátozott ideig ellenőrizheti a régi fájlokat.
+.TP
+Visszavonás
+A kompromittálódás esetén a régi kulcs új műveletekre azonnal tiltott. A visszavonás eseményét, időpontját és felelősét naplózni kell.
+.TP
+Törlés és vesztés
+A kulcsmásolatokat a dokumentált eljárás szerint törölni kell, ahol lehetséges. A kulcsvesztés elérhetőségi kockázat; a visszaállítás külön engedélyezett terv szerint történik.
+.PP
+A nonce nyilvántartás a kulcshoz kötődik. Ha egy kulcs visszavonásra kerül, a hozzá tartozó nonce-értékeket sem szabad új kulcsnak adni. A rotáció nem törli automatikusan a régi állapotot, és nem is helyettesíti a visszavonást.
+.SH
+5. munkalap: teljes tesztmátrix
+.PP
+A következő mátrix a capstone elfogadásának alapja. A várt külső eredmény minden hiba esetén egységes lehet, de a belső napló legyen auditálható. A teszt akkor bizonyíték, ha a teljes parse–hitelesítés–visszafejtés útvonalat éri el.
+.TP
+T01 — érvényes körforgás
+A helyes kulcsú fájl visszafejtése sikeres, és a nyílt szöveg az eredeti. A napló nem tartalmaz titkot.
+.TP
+T02 — rossz kulcs
+A key_id más kulcsra mutat vagy a kulcsanyag nem egyezik. Elutasítás, nyílt szöveg nélkül.
+.TP
+T03 — ciphertext módosítás
+Egy bájt megváltoztatása a ciphertextben hitelesítési hibát okoz. Nincs részleges kimenet és nincs fallback.
+.TP
+T04 — tag módosítás
+A tag egy bájtjának módosítása elutasítást okoz. A külső üzenet nem árulja el, melyik réteg hibás.
+.TP
+T05 — AAD módosítás
+A magic, version, key_id, session_id, sequence vagy nonce módosítása elutasítást okoz, hacsak a parser korábban nem állítja meg a hibát.
+.TP
+T06 — csonkítás különböző határokon
+A fejléc, a ciphertext és a tag csonkítása elutasítást okoz. A parser nem olvas túl a fájl határán.
+.TP
+T07 — hossz eltérés
+A ciphertext_length értéke nagyobb vagy kisebb a tényleges ciphertextnél. Elutasítás, nem automatikus padding vagy csonkítás.
+.TP
+T08 — ismeretlen verzió és magic
+A nem támogatott verzió vagy rossz magic fail closed módon elutasítandó. Nincs régi módra váltás.
+.TP
+T09 — extra bájt a végén
+A fájlméret nagyobb a 62+N értéknél. Elutasítás, mert a parser nem hagyhatja figyelmen kívül a gyanús adatot.
+.TP
+T10 — visszajátszás
+Az azonos session_id és sequence második feldolgozása elutasítandó, még ha a tag érvényes is.
+.TP
+T11 — ismétlődő nonce
+Ugyanaz a kulcs és nonce két titkosításban tilos. A második művelet nem ír ki fájlt.
+.TP
+T12 — kulcsrotáció
+Az új fájl az új key_id-t használja. A régi fájl olvasása csak a dokumentált átmeneti időben engedélyezett.
+.TP
+T13 — naplóaudit
+A napló nem tartalmaz kulcsot, jelszót, nyílt szöveget vagy teljes tag-et. Az esemény azonosítója és eredmény kódja szerepelhet.
+.TP
+T14 — megszakítás utáni állapot
+A művelet megszakítása után nem szabad ugyanazt a nonce-t vagy sequence értékét újra felhasználni. A hézag biztonságos lehet.
+.PP
+A mátrixban szereplő várt eredmény önmagában nem elég: minden sorhoz mellékelni kell a tényleges teszteredményt, a napló kivonatát és a felelős nevet. Ha egy teszt még nem futott, az állapot „tervezett”, nem „sikeres”. A library futtatása ebben a feladatban nem engedélyezett; a tesztterv a deliverable.
+.SH
+6. munkalap: review-sablon
+.PP
+A review jegyzőkönyv sablonja így tölthető ki. A példaértékek kitaláltak, és nem bizonyítják a megvalósítást.
+.TP
+Review azonosító
+CAP-017, fiktív laboratóriumi review.
+.TP
+Kérdés és modell verziója
+Egy helyi fájleszköz v1.0 terve; threat model v1.0; formátum verzió 2.
+.TP
+Bizalmi határok
+A tároló és a hálózat nem megbízható; a végpont és a kulcstár külön határ; a napló nem tartalmazhat titkot.
+.TP
+Algoritmus és protokoll
+AEAD API, 46 bájt AAD, 12 bájt nonce, 16 bájt tag. A pontos library és verzió csak akkor szerepelhet, ha a forrásreview megtörtént.
+.TP
+Kulcséletciklus
+Generálás hiteles véletlen forrásból; rotáció új key_id-vel; visszavonás új műveletekhez; törlés és visszaállítás külön eljárás szerint.
+.TP
+Teszteredmények
+A T01–T14 sorok státusza külön rögzítendő. A tervezett teszt nem egyenlő a sikeres teszttel.
+.TP
+Maradék kockázat és döntés
+A döntés lehet elfogadás, feltételes elfogadás vagy elutasítás. A maradék kockázatot, a felelőst és a határidőt nevesíteni kell.
+.PP
+A review előtt ellenőrizni kell a threat modellt, a formátumot, a kulcskezelést és a hibakezelést. Ezután a forráskódot és a teszteket kell olvasni. A dependency frissítés rollback nélkül blokkoló hiba. A vendored snapshot nem automatikusan aktuális; a biztonsági frissítéseket külön kell követni. :3 btw, a review nem egy szép PDF, hanem bizonyíték.
+.SH
+Munkafüzet-gyakorlatok megoldásokkal
+.TP
+1. gyakorlat
+Miért nem elég az AEAD-hez, ha a frissességet külön nem tervezzük?
+.PP
+Megoldás: az AEAD a módosítást észleli, de nem biztosítja, hogy egy régi, érvényes fájl ne legyen visszajátszva. A session_id és a sequence, valamint a perzisztens állapot ezt a hiányzó tulajdonságot adja.
+.TP
+2. gyakorlat
+Miért kell a fejlécet AAD-ként hitelesíteni?
+.PP
+Megoldás: a verzió, key_id, session_id, sequence és nonce módosítása különben észrevétlen maradhat. Az AAD hitelesíti a fejlécet a ciphertexttel együtt.
+.TP
+3. gyakorlat
+Mi történik egy csonkított fájllal?
+.PP
+Megoldás: a pontos hossz és formátum ellenőrzése megállítja a feldolgozást. Nincs nyílt szöveg, nincs fallback, és a külső hiba nem szivárogtat részleteket.
+.TP
+4. gyakorlat
+Mi a különbség a rotáció és a visszavonás között a capstone-ban?
+.PP
+Megoldás: a rotáció új kulcsot és új key_id-t ad az új műveletekhez; a visszavonás egy meglévő kulcsot tilt az új műveletekhez. A régi fájlok olvasása külön átmeneti szabályt igényel.
+.TP
+5. gyakorlat
+Mi szükséges a review elfogadásához?
+.PP
+Megoldás: threat model, formátumspecifikáció, kulcséletciklus, teljes tesztmátrix, naplóaudit, rollback terv és nevesített maradék kockázat. A zöld pozitív teszt önmagában nem elegendő.
 .SH
 Összefoglaló
 .PP
