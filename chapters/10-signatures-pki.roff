@@ -4,47 +4,272 @@
 .SH
 Cél és előfeltételek
 .PP
-:3 Az aláírás nem same a titkosítással: az eredetet és a sértetlenséget igazolja.
+:3 Az aláírás nem ugyanaz, mint a titkosítás: az eredetet és a sértetlenséget igazolja, a bizalmasság külön történet. A kulcs valódisága nélkül az egész szép matematikai teljesítmény cooked.
 .PP
-Előfeltétel a nyilvános kulcsú algoritmusok alapjai. A fejezet az X.509 tanúsítványokat, a bizalmi láncot és a kulcsfelhasználást tárgyalja.
+Előfeltétel a hash, a nyilvános kulcsú algoritmusok és a kulcsfelhasználás alapfogalmainak ismerete. A fejezet az RSA-PSS, az ECDSA és az EdDSA szerepét, az X.509 tanúsítvány szerkezetét, a bizalmi lánc ellenőrzését és a visszavonás korlátait tárgyalja. A példák kizárólag jelképesek vagy tesztadatosak; valódi privát kulcs, éles tanúsítvány és távoli hoszt nem szerepel bennük.
+.PP
+A fejezet célja nem az, hogy megtanítson saját aláírási séma írására. A cél az, hogy egy érvényes aláírás mögött tudjuk, pontosan milyen bájtokat, milyen kulcsot és milyen bizalmi állítást ellenőriztek. Ez különösen fontos, mert a library sikeres visszatérési értéke nem válaszolja meg automatikusan, hogy a tanúsítvány valóban engem azonosít-e, vagy hogy a kulcs aláírásra használható-e.
 .SH
 Fogalmak
 .TP
 Digitális aláírás
-A privát kulccsal készített érték, amelyet a nyilvános kulccsal lehet ellenőrizni.
+A privát kulccsal létrehozott kriptográfiai érték, amelyet a hozzá tartozó nyilvános kulccsal lehet ellenőrizni az aláírt üzenethez kötve.
 .TP
-Tanúsítvány
-Egy nyilvános kulcshoz kötött identitás, amelyet egy CA vagy más hiteles fél aláír.
+Aláírási séma
+Az üzenet, a kulcs, a hash, a padding vagy nonce és az aláírás pontos szabálya; nem ugyanaz, mint a nyers moduláris művelet.
 .TP
-PKI
-A tanúsítványok, CA-k, visszavonás és bizalmi döntések rendszere.
+Hash-and-sign
+Az üzenet lenyomatát aláírják. A hash azonosító és sértetlenséget kötő bemenetet ad, de a pontos kódolás és doménszétválasztás továbbra is kötelező.
 .TP
-Kulcsfelhasználás
-A kulcs engedélyezett céljai, például aláírás vagy titkosítás; ne használjuk másra.
+RSA-PSS
+A Probabilistic Signature Scheme RSA-változata; saltet, hash-t és MGF1-et használ aláíráshoz, nem OAEP-es titkosításhoz való.
+.TP
+ECDSA nonce
+A véletlenszerű vagy determinisztikus é(k) érték. Újrafelhasználása vagy kiszámíthatósága a privát kulcs kiszivárgását okozhatja.
+.TP
+EdDSA és Ed25519
+A determinisztikus nonce-t és a görbe-specifikus műveletet használó EdDSA család; az Ed25519 az RFC8032 szerinti konkrét séma.
+.TP
+X.509 tanúsítvány
+Strukturált digitális dokumentum, amely nyilvános kulcsot, azonosítókat, érvényességet és kiterjesztéseket köt egy CA aláírásához.
+.TP
+CA és bizalmi horgony
+A Certificate Authority aláírási kulcsa a lánc egyik pontja; a bizalmi horgony az a kifejezetten megbízhatónak jelölt gyökér vagy más kezdőpont.
+.TP
+Tanúsítványlánc
+A leaf, az intermediate és szükség esetén a gyökér összekapcsolódása. A sikeres lánc nem azonos a helyes hosztnév- vagy kulcshasználat-ellenőrzéssel.
+.TP
+Key Usage és Basic Constraints
+A kulcs engedélyezett műveleteit, illetve a CA-jelleget és a láncmélységet szabályozó kiterjesztések.
+.TP
+Visszavonás
+A kulcs vagy tanúsítvány bizalmának korai megszüntetése CRL, OCSP vagy más státuszmechanizmuson keresztül; nem ugyanaz, mint a lejárat vagy a rotáció.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Művelet@Aláíráshoz@Titkosításhoz
+Privát kulcs@Aláírás létrehozásához@OAEP-dekódoláshoz
+Nyilvános kulcs@Verifikációhoz@OAEP-titkosításhoz
+Tipikus séma@RSA-PSS vagy ECDSA@RSA-OAEP
+Bizonyíték@A privát kulcs birtokosa aláírta az üzenetet@A jogosult visszafejtheti
+.TE
+.ps 10
+.vs 12
 .SH
 Munkált példa
 .PP
-Alice privát kulcsával aláír egy üzenetet, Bob pedig a nyilvános kulccsal ellenőrzi. Ha Bob egy bitet megváltoztat az üzenetben, az ellenőrzés meghibásodik. A tanúsítvány azt is megmondja, hogy a nyilvános kulcs melyik identitáshoz tartozik, de csak akkor megbízható, ha a CA-t és a láncot is ellenőrizzük.
+Képzeljük el, hogy Alice aláír egy nyilvános kulcsot tartalmazó csomagot a következő, pontosan rögzített tesztüzenettel: KULCSVERZIO=7; MUVELET=rotacio; CEL=labor. Alice privát aláírási kulcsa RSA-PSS vagy Ed25519 lehet, de a séma választása és a kódolás legyen előre meghatározva. Bob nem a látható szöveget „érzi meg” aláírásnak: a pontos bájtsorozatot és a kulcs azonosítóját adja át a verifikációnak. Egy sikeres eredmény azt jelenti, hogy a megfelelő privát kulcs aláírta ezeket a bájtokat.
 .PP
-A FIPS 186-5 az aktuális digitális aláírási szabvány; a FIPS 186-4 történeti, visszavont kiadás. A FIPS 196 korai entity-authentication szabványa szintén történeti példa, nem aktuális ajánlás. A FIPS 201-3 a PIV azonosítási keretrendszerét tárgyalja.
+Most vegyük a módosított tesztüzenetet: KULCSVERZIO=8; MUVELET=rotacio; CEL=labor. A változás apró, de a hash bemenete megváltozik, ezért ugyanazzal a nyilvános kulccsal és ugyanazzal az aláírással az ellenőrzésnek meg kell hibáknia. Ugyanez igaz a sorvég, a kódolás vagy egy opcionális mező elhagyására is. Ha egy rendszer mégis elfogadja, akkor nem a matematikai algoritmus hibája az első gyanúsított, hanem a bemenet újrakódolása, a csonkítás vagy a verifikációs logika.
+.PP
+A PKI réteg Ad hozzá, hogy Bob ne egy ismeretlen nyilvános kulcsot fogadjon el automatikusan. Alice kulcsát egy Alice nevű leaf tanúsítvány köti egy intermediate CA-hoz, amely egy megbízható gyökérhez láncolódik. Bob a gyökérből indulva ellenőrzi minden link aláírását, a nevek összekapcsolódását, az érvényességi időt, a CA-korlátozásokat és Alice kulcshasználatát. Végül külön megnézi, hogy a kívánt hosztnév vagy szolgáltatási identitás megfelel-e a leafnek. A lánc tehát hitelesíti a kulcsot; az utolsó identitásellenőrzés nélkül még egy érvényes tanúsítványlánc is rossz célpontot adhat.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Ellenőrzés@Várt eredmény@Ok, ha meghibásodik
+Ugyanaz az üzenet és kulcs@Siker@Csak a helyes bemenet
+Egy bájt módosítása@Hiba@A hash vagy az üzenet nem ugyanaz
+Rossz nyilvános kulcs@Hiba@A kulcspár nem illeszkedik
+CA-jog nélküli aláírás@Hiba@A kulcsfelhasználás tiltja
+Lejárt leaf@Hiba@Az érvényességi idő nem fed le
+.TE
+.ps 10
+.vs 12
+.PP
+A példa nem állít elő és nem futtat aláírást. A cél a bemenet, a kulcs és a bizalmi döntés közötti kapcsolat bemutatása. Egy valódi verifikátor a library szabványos műveletét használná, majd külön ellenőrizné a kulcs eredetét. Az azonos aláírás újraküldése viszont még sikeres lehet: a frissességhez munkamenet-azonosító, sorozatszám vagy időbélyeg szükséges, ami a következő fejezetek témája. :3
+.SH
+Az aláírási sémák és a kulcsfelhasználás
+.PP
+Egy digitális aláírás nem általános „titkosított üzenet”. Az aláírás célja a hitelesség és a sértetlenség bizonyítása; az üzenet tartalma lehet nyilvános is. A titkosítás célja épp ellenkezőleg a bizalmasság. Ha valaki ugyanazzal a privát kulccsal próbál mindkét célt megoldani, egy protokollhiba könnyen átléphet az egyik műveletből a másikba. Ezért a kulcsfelhasználási bitek és a külön kulcspárok nem formai díszek.
+.PP
+Az RSA-PSS az üzenet hash-ét, egy véletlenszerű saltet és az MGF1 maszkokat kombinálja egy jól definiált kódolási eljárással. A privát művelet után az aláírás a modulus méretének megfelelő érték. A verifikáció a nyilvános kulccsal és a salt paraméterrel újraépíti a várt struktúrát. A helyes hash, a salt hossza és a MGF1 beállítás mind a séma része; ezeket nem szabad alkalmazásonként véletlenszerűen váltogatni.
+.PP
+Az ECDSA két értéket, az r és az s komponenst adja. A biztonság alapja a görbe csoportbeli diszkrét logaritmus nehézsége, de a nonce kezelése kritikus. Ha két különböző üzenet ugyanazt az é(k) értéket használja, a két aláírás összefüggései a privát kulcsra vonatkozó egyenleteket adhatnak. A determinisztikus nonce-gyakorlatok, például az RFC6979 szerinti eljárás, csökkentik a véletlen hibát, de nem helyettesítik a helyes library-t és a kulcs védelmét.
+.PP
+Az Ed25519 az EdDSA egyik konkrét változata. A privát magból származtatott nyilvános kulcs és a determinisztikus aláírási folyamat miatt nincs külön összegyűjtendő véletlen nonce. Ez nem jelenti azt, hogy a privát mag nyilvános, vagy hogy bármilyen bemenetet el kell fogadni. A verifikációnak szigorúan kell kezelnie a kódolást és a görbe-struktúrát. A prehash változat, az egyéb EdDSA paraméterek és az Ed25519 API nem keverendők össze egymással.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Séma@ Kulcs és művelet@Jellemző kockázat
+RSA-PSS@RSA privát és nyilvános művelet@Rossz padding vagy paraméter
+ECDSA@Görbealapú r és s@Nonce újrafelhasználás
+Ed25519@EdDSA determinisztikus szerkezet@Laza verifikáció és kódolás
+Nyers RSA@Moduláris hatványozás@Nincs biztonságos alkalmazási sémája
+.TE
+.ps 10
+.vs 12
+.PP
+A kulcsfelhasználás minden esetben korlátozás. Egy kulcs, amelynek engedélyezett művelete a digitális aláírás, nem lesz titkosítási kulcs attól, hogy ugyanazzal a moduluszal vagy görbével működhet matematikailag. Éles rendszerben a kulcskezelő rendszer tiltja a tiltott műveletet, és a protokoll is külön azonosítja a célt. A kulcs azonosítója, az algoritmus neve és a verzió együtt legyen naplózva, de a privát érték soha.
+.PP
+A hash-and-sign esetén a hash nem egyedüli biztonsági garancia. Két különböző értelmezés ugyanazt a hash-t adhatja, ha a protokoll valamelyik mezőt csonkítja vagy másként kódolja. Ezért egyértelmű hossz- és mezőszerkezet kell, valamint doménszétválasztás, ha ugyanaz a kulcs több célt szolgál. A „csak aláírjuk a hash-t” mondat hiányos specifikáció: pontosan milyen hash-t, milyen bájtfolyamról és milyen kontextusban?
+.PP
+A verifikáció eredménye sem automatikusan bizalom. Egy érvényes aláírás azt mutatja, hogy valaki a megfelelő privát kulccsal aláírt; azt nem, hogy az üzenet igaz, a kulcs tulajdonosa megbízható, vagy az üzenet még aktuális. Ez a hármas különbség a PKI és a protokolltervezés alapja. Akinek csak a matematikai eredmény látszik, az könnyen cooked bizalmat épít egy üres indentitásra. :3
+.SH
+Az X.509 tanúsítvány szerkezete
+.PP
+Az X.509 tanúsítvány nem egyszerű kulcsfájl. A legfontosabb részek a tbsCertificate, a kibocsátó és tárgy neve, a sorozatszám, az érvényességi idő, a Subject Public Key Info, a kiterjesztések, az aláírási algoritmus azonosítója és az aláírás értéke. A TBSCertificate a CA által levédett rész; a külső algorithmaazonosító és aláírás azt kötik ehhez a szerkezethez.
+.PP
+A Subject Public Key Info tartalmazza a nyilvános kulcsot és annak algoritmus-leírását. Az azonosító önmagában nem bizonyítja, hogy a kulcs az adott hoszthoz vagy személyhez tartozik. A Subject Alternative Name kiterjesztés DNS-neveket, IP-címeket vagy más identitásformákat tartalmazhat. A régi Common Name mező helyett a modern ellenőrzés az SAN-t és a konkrét identitástípust nézi. A hosztnév-ellenőrzés tehát külön lépés a lánc aláírásai után.
+.PP
+A Basic Constraints kiterjesztés dönti el, hogy egy tanúsítvány CA-ként használható-e. A CA=true mellett a path length korlát korlátozhatja az alatta lévő Intermediate CA-k számát. Egy leaf esetében a CA=false a helyes alaphelyzet. Ha egy végfelhasználói kulcsot CA-ként használnak, vagy egy CA korlátlanul további gyökereket engedélyez, a lánc bizalmi modellje sérül.
+.PP
+A Key Usage kiterjesztés külön jelzi például a digitális aláírás, a kulcstitkosítás, a keyCertSign és a CRL aláírás engedélyét. Egy intermediate CA-nak megfelelő CA-kulcsjogosultságra van szüksége, egy aláíró leafnek pedig digitális aláírásra. Ezeket nem szabad felcserélni csak azért, mert ugyanaz a privát kulcs technikailag más műveletet is végrehajthat. A Extended Key Usage a konkrét alkalmazási célokat, például szerver- vagy klienshitelesítést szűkítheti.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Mező vagy kiterjesztés@Mit ellenőrzünk le
+Sorozatszám@Az egyedi tanúsítványazonosítót
+Issuer és Subject@A nevek láncszerű összekapcsolódását
+Validity@A notBefore és notAfter időtartamot
+Basic Constraints@A CA-jelleget és láncmélységet
+Key Usage@Az engedélyezett kulcsműveleteket
+Subject Alternative Name@A konkrét hosztnév vagy identitást
+.TE
+.ps 10
+.vs 12
+.PP
+Az érvényességi idő két külön dátum: a notBefore és a notAfter. A tanúsítvány csak ezen az intervallumban érvényes a házirend szerint. A lejárat automatikus, de nem ugyanaz, mint a visszavonás: egy kulcs kompromittálódhat jóval a notAfter előtt is. Ugyanakkor egy régi, már lejárt tanúsítvány alatt keletkezett aláírás időbélyegzése külön szabályokat követhet, ezért az archivált verifikáció ne keverje össze az aktuális bizalmi döntéssel.
+.PP
+A tanúsítvány formátuma nem egyenlő a kulcs tárolási formátumával. A PEM egy kódolási konténer lehet, a DER a bináris reprezentáció, a PKCS#8 pedig privát kulcs konténer. Egy fájlnév önmagában nem mondja meg, hogy mit tartalmaz. A privát kulcsot tartalmazó konténer jelszóval vagy más védelemmel lehet, de ez nem helyettesíti a fájljogokat és a hozzáférés-kezelést. A laborpéldákban ilyen konténert nem generálunk és nem használunk. :3
+.SH
+Bizalmi lánc és path validation
+.PP
+A path validation nem azt jelenti, hogy megnézzük, van-e valamilyen aláírás a fájlban. Adott egy kifejezetten megbízható horgony, majd a leaf felé haladva minden linknél ellenőrizni kell az aláírást, a nevek illeszkedését, az érvényességet és a kiterjesztéseket. A gyökér önmagában még nem bizonyít semmit: csak azért horgony, mert a helyi házirend ezt kimondta. Egy idegen self-signed gyökér hozzáadása teljesen új bizalmat jelent.
+.PP
+Az intermediate CA feladata a leaf aláírása és a további CA-k korlátozása. Ha egy ilyen kulcs kompromittálódik, a kár nem egyetlen hosztra korlátozódik. Ezért a CA kulcsait külön védett környezetben, szigorú műveleti szabályokkal és naplózással kell kezelni. A leaf kulcsok rotációja gyakori; egy gyökérkulcs rotációja teljesen más kockázatú művelet, amely új horgonyokat és átmeneti láncokat igényelhet.
+.PP
+A láncépítés során egy szerver gyakran csak a leaf és az intermediate tanúsítványokat küldi el. A gyökér már a kliens bizalmi tárában kell legyen, vagy egy szabályozott alternatív útvonalon elérhető kell legyen. Ha hiányzik a szükséges intermediate, az ellenőrzés általában hibával végződik. A „a böngésző megnyitotta” tapasztalat nem pótolja annak ismeretét, hogy pontosan melyik horgony és melyik lánc alapján történt a döntés.
+.PP
+A névellenőrzés is külön fejezet. Egy érvényes tanúsítvány lehet másik szolgáltatáshoz kiadva, és ettől még matematikailag helyes. A kliensnek a várt hosztnevet, a tanúsítvány SAN-ját és az alkalmazási célt kell összevetnie. Wildcard minta csak a szabvány által engedélyezett szinten illeszkedhet; nem általános helyettesítő karakter. A IP-cím és a DNS-név sem felcserélhető egymással.
+.PP
+A kulcsfelhasználás ellenőrzése megakadályozza, hogy egy CA aláírási kulcsát leaf titkosításra vagy egy leaf kulcsot további CA-k aláírására használják. A path length korlát megakadályozza a túl mély, nem szándékolt alláncokat. Ezek az ellenőrzések együtt adják a bizalmi lánc értelmét. Ha valamelyik hiányzik, a lánc aláírása még helyes lehet, de a házirend nem teljesül. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Lánclépés@Kötelező ellenőrzés@Rossz eredmény példája
+Gyökérhorgony@Kifejezetten megbízhatónak jelölve@Ismeretlen self-signed gyökér
+Leaf aláírása@A CA nyilvános kulcsa@Rossz kibocsátó vagy kulcs
+Intermediate@CA=true és megfelelő kulcsjog@Leafként használt CA
+Érvényesség@Aktuális idő az intervallumban@Lejárt vagy jövőbeli leaf
+Identitás@SAN és alkalmazási cél@Másik hoszthoz kiadva
+Státusz@Visszavonás és házirend@Kompromittált kulcs elfogadása
+.TE
+.ps 10
+.vs 12
+.SH
+Visszavonás, rotáció és helyreállítás
+.PP
+A CRL egy aláírt lista a visszavont tanúsítványokról, de a frissessége és elérhetősége korlátozott lehet. Az OCSP egy státuszprotokoll; a stapling esetén a szerver egy friss OCSP-választ is csatolhat. Mindkettőnél kell tudni, ki írta alá a státuszt, mennyire friss, és mi történik, ha a válasz nem elérhető. A soft fail bizalom növelése helyett újabb támadási felületet nyithat.
+.PP
+A rövid élettartamú tanúsítványok csökkenthetik a visszavonási információ függését, de automatikus kiállítási és rotációs folyamatot igényelnek. Egy lejárt kulcs önmagában még nem biztonságos, ha a privát rész ugyanazon a helyen marad és újrahasználják. A helyes művelet új kulcspár létrehozása, a régi nyilvános rész kezelése és a régi aláírások vagy titkosított adatok külön megőrzése lehet.
+.PP
+A rotáció és a visszavonás nem szinonimák. Rotációkor új kulcsot állítunk élesbe, visszavonáskor pedig a régi bizalmát szüntetjük meg explicit módon. Ha a privát kulcs kiszivárgott, mindkettőre szükség lehet. Ha csak tervezett cseréről van szó, a régi nyilvános kulcs még szükséges lehet régi aláírások ellenőrzéséhez, de új aláírásokat már nem szabad vele készíteni.
+.PP
+A helyreállításnál külön kell kezelni a kulcs elvesztését, a hozzáférés elvesztését és a bizonyíték megőrzését. Egy elveszett privát kulcs nem teszi az összes korábbi digitális aláírást hamissá, de az új műveletekhez új kulcs kell. Egy kompromittált kulcs esetén a korábbi aláírások érvényessége és időbélyegzése külön vizsgálandó. A biztonsági incidens nem azt jelenti, hogy mindent törölni kell; a napló, a lánc és a kulcsverziók összekapcsolása fontosabb. :3
+.SH
+Megvalósítás és FIPS kontextus
+.PP
+A FIPS 186-5 a Digitális Aláírási Szabvány aktuális kiadása, és az RSA, az ECDSA valamint az EdDSA aláírási családokat is tárgyalja. A FIPS 186-4 visszavont, történeti kiadásként kezelendő. A FIPS 196 korai entity-authentication szabványa szintén történeti példa, nem aktuális ajánlás. A FIPS 201-3 a PIV azonosítási keretrendszerét írja le; egy konkrét PIV-megvalósítás nem azonos automatikusan egy általános webes PKI-val.
+.PP
+A FIPS 140-3 a kriptográfiai modulok biztonsági követelményeit és validációs keretét adja. Egy modul CMVP-tanúsítványa nem azt jelenti, hogy minden általa futtatott alkalmazás vagy konfiguráció jóváhagyott. Az algoritmus, az üzemmód, a kulcshossz, a kulcskezelés és a modul működési környezete együtt számít. A „FIPS-kompatibilis” felirat önmagában nem tanúsítvány és nem helyettesíti a konkrét modul azonosítását.
+.PP
+Egy implementációs review során először a library verzióját és a ténylegesen hívott műveletet kell azonosítani. Ezután ellenőrizni kell a paddinget vagy nonce-t, a kulcsformátumot, a kulcsfelhasználást és a hibakezelést. A negatív tesztek között legyen módosított üzenet, csonkított aláírás, rossz kulcs, nem kanonikus kódolás és tiltott kulcsfelhasználás. A pozitív teszt csak a boldog utat mutatja; a fail closed viselkedés a biztonsági minimum.
+.PP
+A posztkvantum irányban a FIPS 204 az ML-DSA-t, a FIPS 205 pedig a SLH-DSA-t szabályozza. Ezek megjelenése nem jelenti azt, hogy minden régi tanúsítvány azonnal cserélendő vagy hogy egy library automatikusan támogatja őket. A migrációs tervnek kulcsméreteket, aláírásméreteket, kompatibilitást és átmeneti láncokat is számításba kell vennie. A régi és új séma keverése külön protokollfeladat. :3
+.SH
+Az aláírás verifikációjának részletei
+.PP
+A verifikáció első lépése a bemenet valódi bájtsorozatának rögzítése. Ha egy alkalmazás egy objektumot JSON formában jelenít meg, majd aláírás előtt átrendezi a mezőket, a kapott bájtok eltérhetnek az eredeti aláírásétól. A kanonikus kódolás csak akkor jó, ha minden résztvevő ugyanazt a szabványt és ugyanazt a verziót használja. A látszólag azonos szöveg ezért nem mindig azonos aláírási bemenet.
+.PP
+A második lépés a kulcs és az algoritmus azonosítása. Az Ed25519 nyilvános kulcsa nem ugyanaz a formátum, mint egy RSA vagy ECDSA nyilvános kulcs. A verifikátornak nem szabad a kérésben kapott algoritmusnevet vakon elfogadnia, mert egy downgrade vagy algoritmus-csere így érvényesíthetővé válhat. A várt séma legyen a helyi házirend része, és a kapott érték csak akkor használható, ha ahhoz illeszkedik.
+.PP
+A harmadik lépés maga a library szerinti verifikáció. A hiba esetén nem szabad részleges üzenetet vagy „majdnem érvényes” állapotot kiadni. A fail closed szabály különösen fontos, mert egy feldolgozatlan aláírás később más kontextusban újra felhasználható lehet. A sikeres eredmény csak ezután köthető össze a tanúsítvány vagy más kulcsbinding vizsgálatával.
+.PP
+A negyedik lépés a frissesség és a kontextus ellenőrzése. Ugyanaz az aláírás több helyen is ugyanaz maradhat, ezért önmagában nem akadályozza meg a visszajátszást. Egy munkamenet-azonosító, egy sorozatszám vagy egy szigorúan kezelt időbélyeg segíthet, de csak akkor, ha a protokoll ténylegesen ellenőrzi, és az aláírt tartalomhoz köti. A nyers aláírás nem tartalmaz automatikusan aktuális állapotot.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Verifikációs lépés@Mit rögzít@Tipikus hiba
+Bájtsorozat@Az eredeti kódolás@Újrakódolás vagy csonkítás
+Algoritmus@A várt séma@Downgrade vagy rossz kulcsformátum
+Library eredmény@A matematikai ellenőrzés@Részleges elfogadás
+Kontextus@A munkamenet és cél@Visszajátszott üzenet
+.TE
+.ps 10
+.vs 12
+.SH
+Tanúsítvány kiállítása és házirend
+.PP
+A tanúsítvány kiállítása nem csak kulcsgenerálás és aláírás. Először meg kell határozni a kérelmező identitását, a tulajdonjogot, a kulcspár eredetét és a kért felhasználást. A CA működési házirendje rögzíti, hogy milyen ellenőrzés szükséges leaf és CA tanúsítványhoz. A domain validation, a szervezeti azonosítás és a szigorúbb EV jellegű eljárás nem keverendő össze; mindegyik más bizalmi állítást jelent.
+.PP
+A kulcs létrejöhet a kérelmezőnél vagy a CA-nál. Ha a CA generálja, a privát kulcs átadása és megsemmisítése külön kockázatú folyamat. A kulcs soha ne kerüljön e-mailbe, jegybe vagy általános fájlmegosztásba. A CSR egy tanúsítványkérelem, nem bizonyíték arra, hogy a benne szereplő nyilvános kulcshoz tartozó privát rész biztonságosan létezik vagy védett.
+.PP
+A kiállítás után a sorozatszám, a kiállító, a tárgy, a kulcs azonosítója és a házirend verziója naplózandó. A privát kulcs helyett csak biztonságos kulcsazonosító és hozzáférési metaadat kerülhet a naplóba. A visszavonási eseményt szintén össze kell kötni a korábbi kiállítással, különben nem tudjuk, hogy a régit vagy az újat vonják-e vissza.
+.PP
+A házirend meghatározza az érvényességi időt, a kulcstípust, a kiterjesztéseket és a felülvizsgálat feltételeit is. Egy nagy szervezetnél a leaf és az intermediate kulcsok eltérő életciklust követhetnek. A technikai megvalósítás nem írhatja felül a házirendet: ha a szoftver lehetővé teszi egy tiltott kombinációt, az üzemeltetési eljárásnak és a külön jogosultságnak kell megakadályoznia azt.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Kiállítási lépés@Kötelező bizonyíték
+Identitás@A kérelmező és tulajdonjog ellenőrzése
+Kulcs@Publikus kulcs és biztonságos privát kulcskezelés
+Házirend@Engedélyezett kiterjesztések és időtartam
+Napló@Sorozatszám, kulcsazonosító és visszavonási kapcsolat
+.TE
+.ps 10
+.vs 12
+.SH
+Hibakezelés és auditnyom
+.PP
+A verifikációs hibákat célszerű kategóriákba sorolni: hibás bemenet, ismeretlen kulcs, sikertelen aláírás-ellenőrzés, érvénytelen lánc és tiltott identitás. A külső felhasználónak általában általános hiba elég; a belső napló viszont tartalmazhatja a kulcsazonosítót és a hiba kódját. Így diagnosztizálható a probléma anélkül, hogy részletes orákulumot adnánk egy támadónak.
+.PP
+A napló ne tartalmazzon privát kulcsot, aláírási seedet vagy teljes tanúsítványkérelmet érzékeny adatokkal. A nyilvános kulcs és a tanúsítvány ujjlenyomata önmagában általában biztonságos azonosító, de a környezeti házirendnek is meg kell felelnie. A napló integritása külön kérdés: ha egy incidens során törölhető vagy átírható, a bizonyíték értéke csökken.
+.PP
+Egy review lista ezért tartalmazza a pontos bemenetet, a kulcs eredetét, a lánc horgonyát, a SAN-t, a kulcsfelhasználást, a visszavonást és a hibakezelést. A tesztadatok legyenek ártalmatlanok. Egyetlen sikeres példa helyett több negatív esetet kell látni: módosított mező, rossz gyökér, lejárt intermediate, tiltott CA és újraküldött aláírás. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Audit mező@Mit mutat@Mit nem szabad
+Kulcsazonosító@A használt kulcs verziója@Privát kulcsérték
+Lánc ujjlenyomata@A bizalmi útvonal@Érzékeny tartalom másolata
+Hibakód@A kudarc kategóriája@Részletes padding orákulum
+Időbélyeg@Az esemény sorrendje@Hamis frissességi garancia
+.TE
+.ps 10
+.vs 12
 .SH
 Biztonsági határok
 .PP
-A self-signed tesztanúsítvány csak labor. A lejárt tanúsítvány, a rossz kulcsfelhasználás vagy a hiányzó lánc-ellenőrzés cooked állapot. A visszavonás nem mágikus gomb; a frissesség és a házirend is számít.
+A self-signed tesztanúsítvány csak akkor elfogadható laborban, ha kifejezetten korlátozott bizalmi horgonyként kezelik. Éles környezetben nem bizonyít független CA-hitelesítést. A lejárt tanúsítvány, a rossz kulcsfelhasználás, a hiányzó lánc és a hosztnév figyelmen kívül hagyása cooked állapot. A visszavonás nem mágikus gomb: a frissesség, a státuszforrás és a házirend is számít.
 .PP
-:3 Feral hiba: a kulcs valódi, de a tulajdonos hamis.
+A fejezet nem futtat és nem telepít kriptográfiai library-t. A leírt aláírási és lánc lépések tervezési modellek. Valódi privát kulcs, éles tanúsítvány, jelszó vagy távoli hoszt használata tilos. A library neve vagy egy zöld teszt önmagában nem bizonyítja a helyes használatot; a konkrét kódot, konfigurációt és bizalmi döntést kell review-olni.
+.PP
+:3 Feral hiba: a kulcs valódi, a lánc érvényes, de a tulajdonos hamis. A megoldás nem több matematika, hanem szigorú identitás- és házirend-ellenőrzés.
 .SH
 Gyakorlatok
 .TP
 1
-Mi a különbség az aláírás és a titkosítás között? Megoldás: az aláírás eredetet és sértetlenséget igazol, a titkosítás bizalmasságot ad.
+Egy alkalmazás elfogad egy Ed25519-aláírást, de csak a nyilvános kulcs bájtjait vizsgálja, a tanúsítványt nem. Mi hiányzik, és miért nem elég az érvényes aláírás? Megoldás: a kulcs eredete és tulajdonosa nincs hitelesítve. Szükség van egy megbízható kulcsbindingre, például vizsgált tanúsítványláncra, valamint a kulcsfelhasználás és az identitás külön vizsgálatára. Az aláírás csak azt bizonyítja, hogy a privát kulcs aláírta az üzenetet; önmagában nem bizonyítja, hogy Alice vagy a kívánt hoszt a tulajdonos.
 .TP
 2
-Miért nem elég egy nyilvános kulcs? Megoldás: hitelesíteni kell a tulajdonosát és a bizalmi láncot.
-.TP
-3
-Miért labor csak a self-signed tanúsítvány? Megoldás: mert nincs független CA-hitelesítés.
+Egy CA leaf tanúsítványa érvényes aláírással rendelkezik, de a Basic Constraints CA=false értéket mutat. A rendszer mégis további leaf tanúsítványokat ír alá vele. Melyik ellenőrzés hiányzik, és hogyan kellene zártan viselkednie? Megoldás: a CA-jog és a kulcsfelhasználás path validation során kötelező. A CA=false vagy a hiányzó keyCertSign miatt a láncot el kell utasítani. A library által visszaadott aláírási érvényesség önmagában nem jogosít fel további CA-műveletre; a rendszernek fail closed kell lennie és a hibát naplóznia kell anélkül, hogy privát kulcsot naplózna.
 .SH
 Összefoglaló
 .PP
-Az aláírás igazol, a PKI pedig a kulcsok és identitások bizalmát szervezi. A lánc és a házirend együtt számít. :3
+Az aláírás pontos bájtokat és privát kulcsot köt össze; a PKI azt adja meg, hogy melyik nyilvános kulcs melyik identitáshoz tartozik. A lánc, a kulcsfelhasználás, az identitás és a státusz együtt számít. A library hívása csak egy lépés ebben a folyamatban. :3
