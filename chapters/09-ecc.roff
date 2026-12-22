@@ -4,14 +4,39 @@
 .SH
 Cél és előfeltételek
 .PP
-:3 Az elliptikus görbe nem rajz, hanem csoportművelet egy véges testen.
+:3 Az elliptikus görbe nem rajz, hanem csoportművelet egy véges testen. A szép görbe önmagában még nem biztonságos megvalósítás; cooked.
 .PP
-Előfeltétel a véges testek és a moduláris aritmetika. A fejezet a görbe-pont összeadást, a P-256-ot, az X25519-ot és az Ed25519-t tárgyalja.
+Előfeltétel a véges testek és a moduláris aritmetika ismerete. A fejezet a görbe-pont összeadást, a P-256-ot, az X25519-ot és az Ed25519-t tárgyalja. Különbséget tesz a kulcscsere és az aláírás között, valamint a görbe matematikája és a library megvalósítása között.
+.PP
+Az elliptikus görbe egyenlete véges testen értelmezett pontok halmazát adja. A pontösszeadás a chord-and-tangent szabállyal működik, a pont duplázása pedig speciális eset. A csoport diszkrét logaritmusa adja a kulcscsere és az aláírás biztonsági alapját, ha a paraméterek megfelelőek.
+.PP
+A példaértékek kizárólag laboratóriumi célokat szolgálnak. A kis modulus és a saját görbe nem biztonságos éles paraméter. Nincs benne valódi privát kulcs, valódi aláírás vagy távoli szolgáltatás. A valódi műveleteket auditált library-nek kell elvégeznie. :3
 .SH
 Fogalmak
 .TP
 Elliptikus görbe
 A görbe egyenlete véges testen értelmezett pontok halmaza; a pontösszeadás a chord-and-tangent szabállyal működik.
+.TP
+Véges test
+Olyan struktúra, amelyben a moduláris aritmetika és az inverzek értelmezettek; a példában modulus 17.
+.TP
+Pont összeadása
+Két görbe pontból egy harmadik pontot ad a meredekség és a visszatükrözés szabályával.
+.TP
+Pont duplázása
+Egy pont saját magával való összeadása; a meredekség a tangens meredeksége.
+.TP
+Végtelen pont
+A csoport neutrális eleme; a kivételes esetekben használatos.
+.TP
+Csoport rendje
+A görbe pontjainak száma vagy egy pont ordere; a biztonságos paraméterválasztás alapja.
+.TP
+Cofactor
+A görbe és a használt aldomén közötti tényező; a paramétervalidálás része.
+.TP
+P-256
+Szabványos elliptikus görbe és ECDSA paraméter halmaz; nem azonos az X25519-tal vagy az Ed25519-vel.
 .TP
 X25519
 Kulcscserére használt X25519 görbe és művelet; efemér kulcsokkal és hitelesítéssel együtt biztonságos.
@@ -21,32 +46,317 @@ Aláírásra használt Edwards-görbe algoritmus; a nyilvános kulcs igazolja az
 .TP
 ECDSA és EdDSA
 Két külön aláírási család; a paraméterek és a megvalósítás nem felcserélhetők.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Eszköz@Mit ad@Mit nem ad
+Elliptikus görbe@Csoportműveletet véges testen@Biztonságos paramétert automatikusan
+X25519@Kulcscserét@Aláírást vagy HKDF-et
+Ed25519@Digitális aláírást@Kulcscserét
+P-256 és ECDSA@Szabványos görbét és aláírást@A nonce helyes kezelését automatikusan
+.TE
+.ps 10
+.vs 12
+.SH
+A görbe egyenlete és a csoport
+.PP
+Egy egyszerű elliptikus görbe egyenlete y a másodikon = x a harmadikon plusz a szorozva x plusz b mod p. A pontok koordinátái a véges test elemei. A pont összeadásához a két ponton átmenő egyenes meredekségét kell kiszámolni moduláris osztással, majd a metszéspontot vissza kell tükrözni a görbére.
+.PP
+A pont duplázásánál a meredekség képlete (3 x a másodikon plusz a) osztva (2 y). Az osztás itt moduláris inverzzel történik, nem valós számok osztása. Ha a nevező nulla, a művelet a végtelen ponttal vagy egy kivételes esettel foglalkozik. A library-nek ezeket a határeseteket kezelnie kell.
+.PP
+A csoport rendje és a cofactor azt határozza meg, mely pontok és aldomének vehetők figyelembe. A kis aldomének és az érvénytelen pontok támadást adhatnak. A szabványos görbék paraméterei ezt a kockázatot csökkentik; a saját görbe cooked.
 .SH
 Munkált példa
 .PP
-Játékpélda: a görbe y*y = x*x*x + 2*x + 2 mod 17. Az (5,1) pont rajta van, mert 1*1 = 1 és 5*5*5 + 2*5 + 2 = 137, ami mod 17 = 1.
+Játékpélda: a görbe y a másodikon = x a harmadikon plusz 2 szorozva x plusz 2 mod 17. Az (5,1) pont rajta van, mert 1 a másodikon = 1 és 5 a harmadikon plusz 2 szorozva 5 plusz 2 = 137, ami mod 17 = 1. Tehát a pont kielégíti a görbe egyenletét.
 .PP
-A pon duplázásához a meredekség (3*x*x + a)/(2*y). Itt a számláló 77, a nevező 2, és 2 inverze mod 17 = 9, ezért a meredekség 13. Az új x koordináta 13*13 - 2*5 = 159 mod 17 = 6, az új y koordináta 13*(5-6)-1 = -14 mod 17 = 3. Tehát a duplázott pont (6,3).
+A pont duplázásához a meredekség (3 szorozva x a másodikon plusz a) osztva (2 y). Itt a számláló 3 szorozva 25 plusz 2 = 77, a nevező 2. A 2 moduláris inverze mod 17 = 9, ezért a meredekség 77 szorozva 9 mod 17 = 13. Az új x koordináta 13 a másodikon mínusz 2 szorozva 5 = 159 mod 17 = 6. Az új y koordináta 13 szorozva (5 mínusz 6) mínusz 1 = mínusz 14 mod 17 = 3. A duplázott pont tehát (6,3).
 .PP
-Ez csak a csoportműveletet mutatja. A valós görbék nem házi paraméterekből készülnek.
+Egy másik műveletben adjuk össze az (5,1) és a (6,3) pontokat. A meredekség (3 mínusz 1) osztva (6 mínusz 5) = 2. Az új x koordináta 2 a másodikon mínusz 5 mínusz 6 = mínusz 7 mod 17 = 10. Az új y koordináta 2 szorozva (5 mínusz 10) mínusz 1 = mínusz 11 mod 17 = 6. Az eredmény (10,6), amely szintén rajta van a görbén.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Művelet@Számolás@Eredmény
+Pont ellenőrzése@1 és 137 mod 17@(5,1) rajta van
+Pont duplázása@meredekség 13@(6,3)
+Két pont összeadása@meredekség 2@(10,6)
+.TE
+.ps 10
+.vs 12
+.PP
+A számolás csak a csoportműveletet mutatja be. A valós görbék nem házi paraméterekből készülnek, és a privát kulcs műveleteit nem szabad kézzel vagy saját kóddal végrehajtani. A moduláris inverz hiánya, a végtelen pont és a kis aldomén külön kezelendő esetek.
+.PP
+A görbe pontjai nem hétköznapi geometriai pontok a valós számok síkján. A koordináták modulárisak, ezért a hagyományos meredekség és a metszéspont vizualizációja csak metafora formájában használható. A csoportművelet algebrai szabályai döntenek. :3
+.SH
+A görbék biztonsági paraméterei
+.PP
+A görbe egyenlete önmagában nem elég. Szükség van a modulusra, az a és b együtthatóira, a bázispontra, a csoport rendre és a cofactorra. A szabványos paramétereket hiteles forrásból kell venni, és a library azonosítóját is ellenőrizni kell. A saját görbe választása nem ad extra biztonságot.
+.PP
+A diszkrét logaritmus nehézsége a biztonság alapja. Ha a csoport túl kicsi vagy a bázispont alacsony rendű, a privát kulcs könnyen megtalálható lehet. A P-256 és más szabványos görbék nagy csoportokkal és előre ellenőrzött paraméterekkel rendelkeznek. A kis modulusos példák csak oktatási célokra valók.
+.PP
+A cofactor kezelése különösen fontos a kulcscserénél. A kis aldoménbe eső nyilvános pontok kiszivárogtathatják a privát kulcsot. A library-nek ellenőriznie kell a bemeneti pontokat, és az érvénytelen vagy nullás közös eredményt el kell utasítani. A felhasználói kód ne hagyja ki ezeket az ellenőrzéseket.
+.SH
+X25519, Ed25519 és ECDSA
+.PP
+Az X25519 egy Montgomery-görbén alapuló kulcscsere-eljárás. A privát és nyilvános kulcsok fix méretű bájtfolyamok, és a library kezeli a klampinget és a kódolást. A közös titok után HKDF-et kell használni a munkamenet kulcsainak származtatásához. Az X25519 nem aláírási algoritmus.
+.PP
+Az Ed25519 egy Edwards-görbén alapuló EdDSA aláírási séma. A privát kulcsból nyilvános kulcs származtatható, az aláírás pedig az üzenethez kötődik. A verifikáció a nyilvános kulcsot és az aláírást használja. Az Ed25519 nem kulcscsere, és a két művelet kulcsait nem szabad felcserélni.
+.PP
+Az ECDSA a P-256-hoz hasonló görbéken használt aláírási család. A nonce újrafelhasználása vagy kiszámíthatósága kompromittálhatja a privát kulcsot. A determinisztikus nonce generálás, például RFC 6979 szerinti eljárás, csökkentheti ezt a kockázatot, de a library helyes használata továbbra is szükséges.
+.PP
+Az EdDSA és az ECDSA nem felcserélhető paraméterekkel. Az Ed25519 determinisztikus nonce-t és más szerkezetet használ, mint az ECDSA. A nyilvános kulcs formátuma, az aláírás mérete és a verifikációs szabályok is különböznek. A library API-ja dönti el, melyik séma használható.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Algoritmus@Cél@Fő kockázat
+X25519@Kulcscsere@Nyilvános kulcs validálása és HKDF hiánya
+Ed25519@EdDSA aláírás@A verifikáció és az üzenet kódolása
+ECDSA@Görbealapú aláírás@Nonce újrafelhasználása és paraméterhiba
+P-256@Szabványos görbe és ECDSA@Nem azonos X25519-tal vagy Ed25519-vel
+.TE
+.ps 10
+.vs 12
+.SH
+Kulcscsere és aláírás munkafolyamata
+.PP
+Az X25519 munkafolyamata: efemér kulcsokat generálunk, kicseréljük a nyilvános értékeket, validáljuk a bemeneteket, kiszámoljuk a közös titkot, majd HKDF-fel származtatjuk a munkamenet kulcsait. A transzkript és a felek azonosítói legyenek a kontextus részei. A nyers közös titkot nem szabad közvetlenül felhasználni.
+.PP
+Az Ed25519 munkafolyamata: a privát kulccsal aláírást készítünk az üzenethez, majd a nyilvános kulccsal verifikáljuk. A verifikációnak szigorúan kell ellenőriznie az aláírás szerkezetét és az üzenet bájtjait. A kulcs hitelesítése külön feladat; egy érvényes aláírás önmagában nem bizonyítja a kulcs tulajdonosát.
+.PP
+A kulcsok szétválasztása megakadályozza, hogy egy kulcscsere kulcsa aláírásra vagy fordítva legyen használva. Az X25519 és az Ed25519 neve hasonló lehet, de a művelet és a kulcsformátum különbözik. A library-nek külön API-ja van, és a felhasználói kód ne próbálja meg keverni őket.
+.SH
+Megvalósítás, side-channel és FIPS
+.PP
+A privát görbeműveletekhez konstans idejű és side-channel ellenálló megvalósítás kell. Az időzítés, a cache, az áramfogyasztás vagy a hibaüzenetek információt szivárogtathatnak. A library-nek kezelnie kell a klampinget, a pont validálást és a végtelen pontot; a felhasználói kód ne írja felül ezeket a védelmeket.
+.PP
+A véletlenszám-generátor hibája különösen veszélyes ECDSA-nál, ahol a nonce újrafelhasználása a privát kulcsot is kiszivárogtathatja. Az Ed25519 determinisztikus szerkezete más kockázatot kezel, de a privát kulcs tárolása és a library verifikációja továbbra is kritikus. A kulcsrotáció és a kulcsverzió dokumentálása kötelező.
+.PP
+A FIPS-környezetben a P-256 és az ECDSA a FIPS 186-5 keretében szerepelhet. Az X25519 és az Ed25519 széles körben szabványosak, de nem lesznek automatikusan FIPS-algoritmusok. Ha jóváhagyott algoritmus kell, a konkrét modul és a szabvány státuszát kell ellenőrizni. A FIPS 140-3 modulhitelesítés nem helyettesíti a helyes paramétereket. :3
+.SH
+A pontműveletek részletes matematikája
+.PP
+Két különböző pont összeadásánál P1 = (x1,y1) és P2 = (x2,y2) legyenek. Ha x1 és x2 különbözik, a meredekség lambda = (y2 mínusz y1) osztva (x2 mínusz x1) mod p. Az új x koordináta lambda a másodikon mínusz x1 mínusz x2 mod p. Az új y koordináta lambda szorozva (x1 mínusz x3) mínusz y1 mod p. A moduláris osztást moduláris inverzzel kell végrehajtani.
+.PP
+A pont duplázásánál P1 = P2, ezért a meredekség lambda = (3 x1 a másodikon plusz a) osztva (2 y1) mod p. Az x3 és y3 képletek ugyanazok maradnak. Ha y1 nulla, a tangens függőleges, és a művelet a végtelen ponttal foglalkozik. A library-nek ezt a kivételes esetet kezelnie kell, nem szabad nulla osztást végeznie.
+.PP
+A példában a 2 moduláris inverze 9, mert 2 szorozva 9 = 18 és 18 mod 17 = 1. Ezért a duplázás meredekségét 77 szorozva 9 mod 17 = 13 adja. A (6,3) pont ellenőrzése: a jobb oldal 6 a harmadikon plusz 2 szorozva 6 plusz 2 = 230, ami mod 17 = 9; a bal oldal 3 a másodikon = 9. A pont valóban rajta van a görbén.
+.PP
+A (5,1) plusz (6,3) művelet meredeksége 2. Az eredmény (10,6), amelynek ellenőrzése: 10 a harmadikon plusz 2 szorozva 10 plusz 2 = 1022, ami mod 17 = 2; 6 a másodikon = 36 mod 17 = 2. A kis példa így két külön műveletet is bemutat, de nem biztonságos görbeparaméter.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Eset@Meredekség@Eredmény
+Különböző x koordináták@(y2 mínusz y1) osztva (x2 mínusz x1)@Egy harmadik pont
+Ugyanaz a pont@(3 x a másodikon plusz a) osztva (2 y)@Duplázás
+Nevező nulla@Moduláris inverz nem létezik@Végtelen pont vagy hiba
+.TE
+.ps 10
+.vs 12
+.SH
+Az X25519 kulcscsere részletei
+.PP
+Az X25519 privát és nyilvános kulcsai 32 bájt hosszúak. A privát kulcs klampinget kap, hogy a művelet a megfelelő szerkezeten fusson. A nyilvános érték egy u-koordináta kódolása. A közös titok szintén fix méretű bájtfolyam, amelyet a library ad vissza; ez még nem végső munkamenet kulcs.
+.PP
+A közös titok nullás vagy érvénytelen lehet, ha a nyilvános bemenet rossz. Az ilyen eredményt el kell utasítani. A nyilvános értékek kanonikus kódolását és a görbe paramétereit a library kezeli. A felhasználói kód nem írhatja felül a klampinget, és nem szabad saját Montgomery-görbét definiálnia.
+.PP
+A HKDF a közös titokból célzott kulcsokat származtat. A salt és az info tartalmazza a munkamenet azonosítóját, a protokoll verzióját és a felek szerepeit. A kulcscél legyen külön a titkosításhoz és a kulcs megerősítéséhez. A transzkript hitelesítése megakadályozza, hogy egy MITM a nyilvános értékeket kicserélje.
+.PP
+A munkafolyamat efemér kulcsokat használ. A privát értékeket a munkamenet után törölni kell, és a naplókban csak a nyilvános metaadat szerepelhet. Ha a kulcsrotáció vagy egy újraindulás után a nonce vagy a kulcs állapota visszaáll, a korábbi biztonsági garancia elveszhet. A kulcs megerősítése és a replay védelem a protokoll része.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+X25519 lépés@Biztonsági teendő
+Kulcsgenerálás@Efemér véletlen és klamping
+Nyilvános csere@Hitelesített transzkript
+Közös titok@All-zero és validálás ellenőrzése
+Kulcsszármaztatás@HKDF kontextussal és kulcscéllal
+Kulcs törlése@A privát érték eltávolítása
+.TE
+.ps 10
+.vs 12
+.SH
+Az Ed25519 és az ECDSA részletei
+.PP
+Az Ed25519 privát kulcsának magja 32 bájt, a nyilvános kulcs 32 bájt, az aláírás pedig 64 bájt. A séma determinisztikus nonce-t használ az üzenethez és a privát kulcshoz kötve. Ez a szerkezet csökkenti a véletlenszám-hiba kockázatát, de a privát kulcs tárolása és a verifikáció továbbra is kritikus.
+.PP
+A verifikációnak kanonikus és szigorú ellenőrzést kell végeznie. A nem kanonikus S érték, a kis rendű nyilvános kulcs vagy az érvénytelen R pont elfogadása malleációt vagy hamis pozitív eredményt adhat. A library szabványos verifikációját kell használni; a saját ellenőrzés cooked. Az üzenet bájtjait pontosan kell venni.
+.PP
+Az ECDSA-nál a nonce újrafelhasználása kompromittálhatja a privát kulcsot. A determinisztikus nonce generálás, például az RFC 6979 szerinti eljárás, segít megelőzni a véletlenszám-hibát, de nem pótolja a library helyes implementációját. Az Ed25519 és az ECDSA paraméterei és verifikációs szabályai nem azonosak.
+.PP
+A side-channel védelem mindkét családnál szükséges. A privát skalár műveleteihez konstans idejű kódot kell használni, és a hibaüzenetek nem szivárogtathatják a kulcs részleteit. A kulcsrotációkor a régi nyilvános kulcsot csak addig kell megőrizni, amíg a régi aláírásokat ellenőrizni kell. A FIPS-es környezetben a modul és az algoritmus státuszát külön kell dokumentálni.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Teszt@Várt eredmény
+Nem kanonikus aláírás@Elutasítás
+Kis rendű nyilvános kulcs@Elutasítás vagy szigorú library szabály
+Rossz üzenet bájt@Verifikációs hiba
+Nonce újrafelhasználás ECDSA-nál@A kulcs kompromittálódhat
+Side-channel review@Konstans idejű művelet ellenőrzése
+.TE
+.ps 10
+.vs 12
+.SH
+A görbe csoport és a paramétervalidálás részletei
+.PP
+A görbe pontjai egy olyan csoportot alkotnak, amelyben a pontösszeadás asszociatív, van neutrális elem és minden pontnak van inverze. A végtelen pont a neutrális elem. A bázispont ordere meghatározza, hány különböző többszöröst lehet előállítani. Ha az ordere kicsi, a diszkrét logaritmus könnyen megoldható lehet.
+.PP
+A cofactor azt jelzi, hogy a teljes görbe csoport és a használt aldoméncsoport között mekkora a kapcsolat. A kulcscserénél a kis aldoménbe eső pontok külön kockázatot jelentenek. A szabványos eljárások rögzítik, hogyan kell validálni a nyilvános pontokat és hogyan kell kezelni a cofactort. A saját paraméter cooked.
+.PP
+A P-256 egy szabványos görbe és ECDSA paraméter halmaz. Az X25519 egy másik, Montgomery-görbén alapuló kulcscsere-eljárás. Az Ed25519 egy Edwards-görbén alapuló aláírási séma. A három név hasonló lehet, de a matematikai objektumok és a protokollfeladatok különböznek.
+.PP
+A paramétervalidálás során ellenőrizni kell a görbe azonosítóját, a bázispontot, a csoport rendre és a cofactort. A library-nek kanonikus kódolást kell használnia, és az érvénytelen pontokat el kell utasítania. A kulcscserénél az all-zero közös titkot is el kell utasítani. A felhasználói kód nem hagyhatja ki ezeket a lépéseket.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Paraméter@Miért szükséges@Hiba esetén
+Görbe azonosító@A helyes matematikai objektum@Elutasítás
+Bázispont és ordre@A diszkrét logaritmus nehézsége@Elutasítás
+Cofactor@Az aldomén kezelése@Validálási hiba
+Kanonikus kódolás@A pontok egyértelmű reprezentációja@Elutasítás
+.TE
+.ps 10
+.vs 12
+.SH
+A kulcskezelés, verifikáció és a tesztmátrix
+.PP
+A privát kulcsokat védett kulcstárban kell tárolni, és csak a szükséges műveletekhez szabad hozzáférést adni. A nyilvános kulcs terjeszthető, de eredetét hitelesíteni kell. A kulcs verzióját és az engedélyezett célt dokumentálni kell. A privát kulcs nem kerülhet forráskódba, naplóba vagy tesztfájlba.
+.PP
+Az aláírás verifikációjánál az üzenet bájtjait pontosan kell venni. Az üzenet kódolásának, a hash paraméterének és a padding szabályainak egyértelműnek kell lenniük. A nem kanonikus aláírások és a kis rendű nyilvános kulcsok elfogadása malleációt eredményezhet. A library szigorú verifikációja a jó alapértelmezés.
+.PP
+A kulcscserénél a replay és a kulcs megerősítés külön kezelendő. Egy érvényes közös titok újra használható lehet, ha egy támadó újraküldi az üzenetet. A munkamenet azonosító, a sorozatszám és a transzkript hitelesítése segít ezt megakadályozni. A HKDF info mezője legyen a munkamenethez kötve.
+.PP
+A FIPS-környezetben a P-256 és az ECDSA a FIPS 186-5 keretében értelmezhető, de a modulhitelesítés külön kérdés. Az X25519 és az Ed25519 nem lesz automatikusan jóváhagyott algoritmus. Ha a megfelelés ezt megköveteli, a jóváhagyott alternatívát kell választani. A threat modell és a szabvány státusza együtt dönt. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Teszteset@Várt eredmény
+Érvénytelen görbe pont@Elutasítás
+All-zero X25519 közös titok@Elutasítás
+Nem kanonikus Ed25519 aláírás@Elutasítás
+Replay üzenet@A protokoll állapotának elutasítása
+Rossz kulcs verzió@Elutasítás és kulcskezelési hiba
+.TE
+.ps 10
+.vs 12
+.SH
+A kulcsverzió és a protokoll állapota
+.PP
+A kulcscsere és az aláírás során a kulcs verziója meghatározza, melyik privát és nyilvános párt kell használni. A régi és az új kulcsot ne keverjük össze egy munkameneten belül. A verzió azonosítója legyen a transzkript és a HKDF kontextus része, hogy a régi üzenetek ne legyenek felcserélhetők az újakkal.
+.PP
+A nyilvános kulcs hitelesítése külön lépés. Egy érvényes algebrai művelet még nem bizonyítja, hogy a nyilvános kulcs valóban a kívánt félhez tartozik. A tanúsítvány, az aláírás vagy egy korábban hitelesített kulcskezelési folyamat adhatja ezt a bizalmat. A kulcs verziója és a hitelesítés együtt kell kezelni.
+.PP
+A munkamenet állapotában szerepeljen a munkamenet azonosítója, a sorozatszám és a kulcs verziója. A replay esetén egy érvényes üzenet ismét megjelenhet, ezért a protokoll szintű ellenőrzés kötelező. A downgrade esetén a gyengébb görbe vagy verzió nem engedélyezhető, ha a politika ezt tiltja.
+.PP
+A kulcsrotációkor a régi privát kulcsot csak addig szabad megőrizni, amíg a régi aláírásokat vagy kulcscseréket ellenőrizni kell. Az új munkamenetek új efemér kulcsokat használjanak. A privát értékeket a munkamenet után törölni kell, és a naplókban csak a nyilvános metaadat szerepelhet. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Állapot mező@Miért szükséges@Hiba esetén
+Kulcs verziója@A helyes kulcspár kiválasztása@Elutasítás
+Munkamenet azonosító@A replay megakadályozása@Elutasítás
+Transzkript hash,@A csoport és a verzió kötés@Verifikációs hiba
+Sorozatszám@Az üzenetek sorrendje@Elutasítás
+.TE
+.ps 10
+.vs 12
+.SH
+A verifikáció és a review gyakorlati ellenőrzése
+.PP
+Az Ed25519 verifikációjánál a library kanonikus kódolást és szigorú szerkezeti ellenőrzést használjon. A nem kanonikus S érték, a kis rendű nyilvános kulcs vagy az érvénytelen R pont elfogadása malleációt eredményezhet. A felhasználói kód ne írja felül a library ellenőrzéseit, és ne adjon ki részletes hibaüzenetet.
+.PP
+Az ECDSA review során ellenőrizni kell a nonce generálást, a görbe azonosítóját és a privát kulcs tárolását. A determinisztikus nonce csökkentheti a véletlenszám-hiba kockázatát, de nem pótolja a helyes implementációt. Az X25519 review során a klampinget, az all-zero eredményt és a HKDF kontextusát kell ellenőrizni.
+.PP
+A tesztmátrixnak tartalmaznia kell a helyes és a hibás kulcsverziót, a rossz nyilvános pontot, a nem kanonikus aláírást, az all-zero közös titkot és a replay üzenetet. A pozitív teszt csak azt mutatja, hogy a boldog út működik. A negatív tesztek mutatják meg, hol lehet cooked a megvalósítás. A FIPS-es modul státuszát külön dokumentálni kell.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Review terület@Ellenőrizendő kérdés
+Verifikáció@Kanonikus és szigorú ellenőrzés
+Kulcs tárolása@Nincs privát kulcs a kódban
+Protokoll állapot@Replay és downgrade védelem
+FIPS státusz@Modul és algoritmus külön dokumentálva
+.TE
+.ps 10
+.vs 12
+.SH
+A görbe és a kulcs használatának határai
+.PP
+A görbe matematikai modellje csak akkor ad biztonságot, ha a csoport paraméterei és a megvalósítás megfelelőek. A kis p = 17 példa a pontösszeadást mutatja be, de nem alkalmas kulcsgenerálásra vagy aláírásra. A valós rendszerekben szabványos görbét és auditált library-t kell használni.
+.PP
+A kulcs célja is korlátozott. Az X25519 kulcscserét ad, az Ed25519 aláírást, az ECDSA pedig más aláírási szerkezetet. Egy kulcsot ne használjunk más célra csak azért, mert ugyanaz a görbecsalád szerepel a nevében. A kulcsverzió és a protokoll kontextus megakadályozza a felcserélést.
+.PP
+A verifikáció és a kulcscsere hibakezelése legyen zárt. Az érvénytelen pont, az all-zero közös titok, a nem kanonikus aláírás és a replay üzenet mind elutasítandó. A library hiánya nem jogosít fel saját görbe vagy saját protokoll írására. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Határ@Mit jelent a gyakorlatban
+Szabványos paraméter@Nincs saját görbe vagy modulus
+Cél szerint szétválasztott kulcs@Nincs X25519 és Ed25519 keverés
+Zárt hibakezelés@Nincs nyílt kulcs vagy részletes hiba
+Auditált library@Nincs saját kriptográfiai megvalósítás
+.TE
+.ps 10
+.vs 12
+.SH
+A review kérdései és a biztonsági határ
+.PP
+A review során először a görbe azonosítóját és a bázispontot kell ellenőrizni. Ezután a nyilvános kulcs validálását, a privát művelet side-channel védelmét és a library verzióját kell megnézni. A kulcscserénél a HKDF kontextusát és az all-zero eredményt is külön kell ellenőrizni.
+.PP
+Az aláírásnál a verifikáció szigorúsága a kulcs hitelesítésével együtt értelmezendő. Egy érvényes aláírás nem bizonyítja automatikusan a kulcs tulajdonosát, és egy hibás verifikáció nem szabad részletes információt adnia. A replay és a downgrade a protokoll szintjén kezelendő.
+.PP
+A tesztadatok legyenek nyilvánosak és ártalmatlanok. A kis p = 17 példa csak a pontműveletet mutatja; éles kulcsot vagy saját görbét nem szabad belőle készíteni. A library hiánya esetén a biztonságos válasz a halogatás vagy egy auditált megoldás használata, nem a saját kriptográfia. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Review kérdés@Elvárt válasz
+Görbe azonosító@Szabványos és hitelesített paraméter
+Publikus pont@Kanonikus és validált bemenet
+Privát művelet@Side-channel védelem
+Protokoll állapot@Replay és downgrade védelem
+Hibakezelés@Zárt elutasítás és általános válasz
+.TE
+.ps 10
+.vs 12
 .SH
 Biztonsági határok
 .PP
-A saját görbe vagy a rossz paraméter cooked. A side-channel védelem, a konstans idejű művelet és a hitelesített paraméterforrás is szükséges. Az X25519 kulcscserét, az Ed25519 aláírást ad; ne keverjük őket.
+A saját görbe vagy a rossz paraméter cooked. A side-channel védelem, a konstans idejű művelet és a hitelesített paraméterforrás is szükséges. Az X25519 kulcscserét ad, az Ed25519 aláírást ad; ne keverjük őket. A nyers közös titkot ne használjuk közvetlenül kulcsként.
 .PP
-:3 btw, a görbe szép, de a megvalósítás a lényeg.
+A kis modulusos példa nem biztonságos éles rendszerben. A kis aldomén, az érvénytelen pont és a nonce újrafelhasználása kompromittálhatják a privát kulcsot. A verifikációnak szigorúnak kell lennie, és a library hiánya nem jogosít fel saját görbe vagy saját aláírási séma írására. :3 btw, a görbe szép, de a megvalósítás a lényeg.
 .SH
 Gyakorlatok
 .TP
 1
-Igazolja, hogy (5,1) rajta van a példagörbén. Megoldás: mindkét oldal mod 17 = 1.
+Igazolja, hogy az (5,1) pont rajta van a példagörbén, és számolja ki a pont duplázásának eredményét. Megoldás: mindkét oldal mod 17 = 1, tehát a pont rajta van. A meredekség 13, az új x koordináta 6 és az új y koordináta 3, így a duplázott pont (6,3).
 .TP
 2
-Számolja ki a pon duplázásának x koordinátáját a példában. Megoldás: 6.
-.TP
-3
-Miért nem ajánlott saját görbét választani? Megoldás: a paraméterek és az implementáció biztonsága ellenőrizhetetlen lehet.
+Miért nem felcserélhetők az X25519 és az Ed25519 kulcsai és műveletei? Megoldás: az X25519 kulcscserét ad Montgomery-görbén, az Ed25519 pedig EdDSA aláírást Edwards-görbén. A kulcsformátum, a művelet és a verifikáció különbözik. A kulcsokat cél szerint kell szétválasztani, és a közös titkot HKDF-fel kell származtatni.
 .SH
 Összefoglaló
 .PP
-A görbe csoportműveletet ad; a X25519 és Ed25519 bevált csomagok. A paraméter és a megvalósítás a biztonság alapja. :3
+A görbe csoportműveletet ad; az X25519 és az Ed25519 bevált csomagok. A paraméter és a megvalósítás a biztonság alapja. Az X25519 kulcscsere, az Ed25519 aláírás, az ECDSA pedig más aláírási család. :3 A szabványos paraméter, a side-channel védelem és a helyes verifikáció együtt számít.
