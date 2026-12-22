@@ -1,0 +1,50 @@
+.\" @section 10-signatures-pki
+.NH
+10. Digitális aláírás, tanúsítványok és PKI
+.SH
+Cél és előfeltételek
+.PP
+:3 Az aláírás nem same a titkosítással: az eredetet és a sértetlenséget igazolja.
+.PP
+Előfeltétel a nyilvános kulcsú algoritmusok alapjai. A fejezet az X.509 tanúsítványokat, a bizalmi láncot és a kulcsfelhasználást tárgyalja.
+.SH
+Fogalmak
+.TP
+Digitális aláírás
+A privát kulccsal készített érték, amelyet a nyilvános kulccsal lehet ellenőrizni.
+.TP
+Tanúsítvány
+Egy nyilvános kulcshoz kötött identitás, amelyet egy CA vagy más hiteles fél aláír.
+.TP
+PKI
+A tanúsítványok, CA-k, visszavonás és bizalmi döntések rendszere.
+.TP
+Kulcsfelhasználás
+A kulcs engedélyezett céljai, például aláírás vagy titkosítás; ne használjuk másra.
+.SH
+Munkált példa
+.PP
+Alice privát kulcsával aláír egy üzenetet, Bob pedig a nyilvános kulccsal ellenőrzi. Ha Bob egy bitet megváltoztat az üzenetben, az ellenőrzés meghibásodik. A tanúsítvány azt is megmondja, hogy a nyilvános kulcs melyik identitáshoz tartozik, de csak akkor megbízható, ha a CA-t és a láncot is ellenőrizzük.
+.PP
+A FIPS 186-5 az aktuális digitális aláírási szabvány; a FIPS 186-4 történeti, visszavont kiadás. A FIPS 196 korai entity-authentication szabványa szintén történeti példa, nem aktuális ajánlás. A FIPS 201-3 a PIV azonosítási keretrendszerét tárgyalja.
+.SH
+Biztonsági határok
+.PP
+A self-signed tesztanúsítvány csak labor. A lejárt tanúsítvány, a rossz kulcsfelhasználás vagy a hiányzó lánc-ellenőrzés cooked állapot. A visszavonás nem mágikus gomb; a frissesség és a házirend is számít.
+.PP
+:3 Feral hiba: a kulcs valódi, de a tulajdonos hamis.
+.SH
+Gyakorlatok
+.TP
+1
+Mi a különbség az aláírás és a titkosítás között? Megoldás: az aláírás eredetet és sértetlenséget igazol, a titkosítás bizalmasságot ad.
+.TP
+2
+Miért nem elég egy nyilvános kulcs? Megoldás: hitelesíteni kell a tulajdonosát és a bizalmi láncot.
+.TP
+3
+Miért labor csak a self-signed tanúsítvány? Megoldás: mert nincs független CA-hitelesítés.
+.SH
+Összefoglaló
+.PP
+Az aláírás igazol, a PKI pedig a kulcsok és identitások bizalmát szervezi. A lánc és a házirend együtt számít. :3
