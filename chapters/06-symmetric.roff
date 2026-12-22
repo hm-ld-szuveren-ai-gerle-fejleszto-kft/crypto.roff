@@ -4,11 +4,18 @@
 .SH
 Cél és előfeltételek
 .PP
-:3 Ugyanaz a kulcs mindkét oldalon? Igen, de a mód és a nonce legalább olyan fontos, mint az algoritmus.
+:3 Ugyanaz a kulcs mindkét oldalon? Igen, de a mód és a nonce legalább olyan fontos, mint az algoritmus. A nyers titkosítás cooked lehet, még akkor is, ha az AES neve szerepel a kódban.
 .PP
-Előfeltétel a bitek, a XOR és a kulcs fogalma. A fejezet az AES-t, a blokkmódokat, a GCM-et és a ChaCha20-Poly1305-öt tárgyalja.
+Előfeltétel a bitek, a XOR, a kulcs és a moduláris számolás alapjainak ismerete. A fejezet az AES-t, a blokkmódokat, a GCM-et és a ChaCha20-Poly1305-öt tárgyalja. Különös figyelmet kap a hitelesített titkosítás, a kapcsolódó adatok, a padding és a nonce újrafelhasználásának következménye.
+.PP
+A szimmetrikus séma célja, hogy egy rövid, véletlenszerű kulccsal titkosítsunk és hitelesítsünk üzeneteket. A kulcs mindkét fél számára ugyanaz, ezért a kulcs terjesztése külön protokollfeladat. A titkosítás önmagában nem bizonyítja, hogy az üzenet sértetlen vagy hogy a küldő valóban az, akinek mondja magát. Ezt a hitelesítés és a kulcskezelés adja hozzá.
+.PP
+A fejezet nem egy konkrét library hívásait futtatja le, hanem a modelleket és a felelősségi köröket mutatja be. A példaértékek tesztadatok. Nincs benne valódi kulcs, valódi nonce, távoli szolgáltatás vagy éles kulcskezelési parancs. :3
 .SH
 Fogalmak
+.TP
+Szimmetrikus titkosítás
+A szimmetrikus titkosítás ugyanazt a titkos kulcsot használja a titkosításhoz és a visszafejtéshez.
 .TP
 Blokk-titkosítás
 Fix méretű blokkokat alakít kulccsal; az AES 128 bites blokkokat használ.
@@ -16,46 +23,308 @@ Fix méretű blokkokat alakít kulccsal; az AES 128 bites blokkokat használ.
 Mód
 Azt írja le, hogyan kapcsolódnak a blokkok egymáshoz; az ECB, CBC, CTR és GCM más kockázatokat hordoz.
 .TP
+AES
+A FIPS 197 szerinti blokktitkosító algoritmus; a kulcs lehet 128, 192 vagy 256 bites.
+.TP
+CBC
+Cipher Block Chaining; a blokkok láncolása és a padding miatt érzékeny a hitelesítés hiányára.
+.TP
+CTR
+Counter mode; kulcsfolyamot generál, amelyet a nyílt szöveg XOR-jával kombinál.
+.TP
+GCM
+Galois/Counter Mode; CTR alapú titkosítást és GHASH-alapú hitelesítést kombinál.
+.TP
 AEAD
 Hitelesített titkosítás kapcsolódó adatokkal; a titkosítás és az integritás együttes védelme.
 .TP
 Nonce
 Egyszer használatos szám a kulcs és az algoritmus kombinációjában; soha nem szabad újrahasználni ugyanazzal a kulccsal.
+.TP
+AAD
+Associated Data; olyan adat, amelyet hitelesítünk, de nem titkosítunk, például egy fejléc vagy kontextus.
+.TP
+Tag
+A hitelesítő címke, amely megmutatja, hogy a titkosított adat és a kapcsolódó adatok sértetlenek-e.
+.TP
+Padding
+Olyan kiegészítés, amely a blokkmérethez igazítja az üzenetet; nem azonos a hitelesítéssel.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Eszköz@Alapművelet@Tipikus biztonsági kérdés
+AES@Blokk titkosítása@Kulcs és implementáció
+CBC@Blokkok láncolása@Padding és hiányzó hitelesítés
+CTR@Kulcsfolyam és XOR@Nonce egyediség
+GCM@CTR és GHASH@AEAD és nonce-fegyelem
+ChaCha20-Poly1305@Folyamszerű titkosítás és MAC@Ugyanolyan nonce-fegyelem
+.TE
+.ps 10
+.vs 12
 .SH
 Munkált példa
 .PP
-A CTR módban a kulcsfolyam XOR-olt a szöveggel. Ha ugyanazt a kulcsfolyamot két üzenetre használjuk, akkor C1 XOR C2 = P1 XOR P2, mert a kulcsfolyam kiesik. Ezért a nonce-újrafelhasználás cooked.
+A CTR módban a kulcsfolyam XOR-olt a szöveggel. Ha ugyanazt a kulcsfolyamot két üzenetre használjuk, akkor C1 XOR C2 = P1 XOR P2, mert a kulcsfolyam kiesik. Ezért a nonce-újrafelhasználás cooked. Az alábbi négy bájt csak a műveletet szemlélteti, nem egy valódi AES kimenet.
 .PP
-Az AES-256 kulcsa 32 bájt. A GCM hitelesített módot ad, de a nonce-kezelés itt is kritikus. A ChaCha20-Poly1305 hasonló célokat szolgál más szerkezettel.
+Legyen a kulcsfolyam első négy bájtja F0, 0F, AA és 55 hexadecimálisan. Az első nyílt szöveg bájtjai 41, 42, 43 és 44, a másodiké 51, 52, 53 és 54. A XOR műveletet bájtonként végezzük el. A következő táblázat a teljes számolást mutatja.
+.ps 7
+.vs 8
 .TS
-tab(@);
-allbox;
-l l
-l l.
-Mód@Fő kockázat vagy használat
-ECB@Ismétlődő blokkok mintázata
-CBC@Padding és láncolás
-CTR@Nonce-újrafelhasználás
-GCM@AEAD és nonce-fegyelem
+tab(@), allbox;
+l l l l l.
+Érték@Első bájt@Második bájt@Harmadik bájt@Negyedik bájt
+P1@41@42@43@44
+P2@51@52@53@54
+Kulcsfolyam@F0@0F@AA@55
+C1 = P1 XOR K@B1@4D@E9@11
+C2 = P2 XOR K@A1@5D@F9@01
+C1 XOR C2@10@10@10@10
+P1 XOR P2@10@10@10@10
 .TE
+.ps 10
+.vs 12
+.PP
+A két utolsó sor azonos. A támadó nem kapja meg közvetlenül az üzeneteket, de a kettő XOR-ja már információt adhat a tartalmukról. Ha az egyik üzenet ismert vagy kiszivárgott, a másik részletei is könnyebben rekonstruálhatók. A hiba nem az XOR alapműveletében van, hanem abban, hogy ugyanazt a kulcsfolyamot használtuk kétszer.
+.PP
+Ha a nonce egyedi, a kulcsfolyam nem ismétlődik ugyanazzal a kulccsal. Ez csak akkor igaz, ha a kulcs és a nonce kombinációja egyedi marad, és a nonce generálása megbízható. Egy véletlenszám-generátorhiba, egy naplóba írt kulcs vagy egy kulcs újrahasználata ugyanúgy veszélyes lehet. A nonce tehát nem dísz az API-ban.
+.PP
+A CBC más problémahalmazt mutat. Tegyük fel, hogy egy 13 bájtos üzenetet 16 bájtos blokkokba csomagolunk PKCS#7 paddinggel. Három bájt kell a kitöltéshez, ezért a padding három bájtja 03, 03 és 03 lesz. A CBC ezután láncolja a blokkokat, de a padding ellenőrzése önmagában nem hitelesítés. Ha a szerver különböző hibaüzenetet ad a rossz paddingre és a rossz üzenetre, egy padding oracle keletkezhet.
+.PP
+A következő vázlat egy AEAD-séma lépéseit írja le. A neveket csak a folyamat jelölésére használjuk; a tényleges library-nek kell elvégeznie a számolást.
+.nf
+key = véletlenszerűen_generált_kulcs
+nonce = egyedi_nonce_a_kulcshoz
+aad = nyilvános_fejléc és kontextus
+ciphertext, tag = AEAD_seal(key, nonce, aad, plaintext)
+receiver_check = AEAD_open(key, nonce, aad, ciphertext, tag)
+if receiver_check failed THEN reject_without_releasing_plaintext
+.fi
+.PP
+A fogadó oldalon a tag ellenőrzése megelőzi a nyílt szöveg felhasználását. Ha a tag hibás, a rendszernek zártan kell elutasítania. A kapcsolódó adatok megváltoztatása is ugyanazt a hitelesítési hibát kell eredményeznie. A nyílt szöveget nem szabad a tag ellenőrzése előtt feldolgozni vagy kiadni.
+.SH
+AES üzemmódok és a padding
+.PP
+Az AES önmagában csak egy blokkot titkosít. A gyakorlatban a blokkokat sorozatban kell feldolgozni, ezért kell a mód. Az ECB az azonos blokkokat azonos kulccsal azonos kimenetre hozhatja, ami mintázatot hagyhat. A CBC láncolással elfedi ezt a mintázatot, de a padding és a nem hitelesített láncolás új kockázatokat teremt.
+.PP
+A CBC dekódolásakor a padding ellenőrzése nem bizonyítja az üzenet eredetét. Egy támadó módosíthatja a blokkokat, és ha a szerver eltérő hibákat ad, a válaszok információt szivárogtathatnak. Egy szabványos encrypt-then-MAC séma vagy egy AEAD csökkentheti ezt a kockázatot; a saját MAC-tervezés cooked. A MAC-then-encrypt önmagában rossz tervezési döntés lehet, mert a padding oracle és a kulcsfelhasználás bonyolultabbá válik.
+.PP
+A CTR mód a blokkok helyett számlálót és kulcsfolyamot használ. A számláló növelése biztosítja, hogy egy kulcsfolyam-szegmens ne ismétlődjön egy üzeneten belül, de a kulcs és a kezdőérték újrafelhasználása két üzenet között ugyanazt a kockázatot hozza vissza. A CTR nem ad automatikusan integritást. A GCM ezt a CTR szerkezetet GHASH hitelesítéssel egészíti ki.
+.PP
+A GCM-nél a nonce egyedisége különösen fontos. A gyakori használat a 96 bites IV-t jelenti, de a library pontos követelményei és a maximális üzenethossz is számítanak. A 128 bites tag erős integritási védelmet ad, ha a séma helyesen van megvalósítva. A kapcsolódó adatokat mindkét oldalon ugyanabban a sorrendben és formátumban kell átadni.
+.PP
+A ChaCha20-Poly1305 más szerkezettel ugyanazt a célt szolgálja: titkosítást és hitelesítést együttes API-val. A kulcs 256 bites, a nonce általában 96 bites, a tag pedig 128 bites. Nem szabad összekeverni a nyers ChaCha20 folyammal vagy a Poly1305 önálló MAC-jével. A magas szintű AEAD API a helyes alapértelmezés, mert a részleteket a library kezeli.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Mód vagy séma@Mit ad@Mit nem ad automatikusan
+ECB@Blokkonkénti titkosítás@Mintázat védelmét vagy hitelesítést
+CBC@Láncolt blokk titkosítást@Hitelesítést vagy biztonságos hibakezelést
+CTR@Kulcsfolyam alapú titkosítást@Integritást vagy nonce-védelmet
+GCM@AEAD-et kapcsolódó adatokkal@Jó nonce-generálást vagy kulcskezelést
+ChaCha20-Poly1305@AEAD-et más szerkezettel@Jó paramétereket vagy kulcsszétválasztást
+.TE
+.ps 10
+.vs 12
+.SH
+Nonce, kulcs és kapcsolódó adatok kezelése
+.PP
+A nonce egyediségét kulcsonként kell értelmezni. Ha egy kulccsal sok üzenetet titkosítunk, a nonce-okat nem szabad véletlenszerűen, ellenőrzés nélkül újra kiadni. A számláló alapú megoldás lehet kiszámítható, de csak akkor, ha a számláló nem fogy el és a kulcs nem változik váratlanul. A véletlenszerű nonce nagy méretű választás esetén is kockázatos lehet nagy üzenetszámnál.
+.PP
+A kulcsot véletlenszerűen kell generálni, külön üzleti adatokkal nem szabad összekeverni, és a hozzáférést korlátozni kell. A kulcs verzióját tárolni kell, hogy a régi üzenetek visszafejthetők legyenek. A kulcs törlése nem jelenti azt, hogy a korábbi titkosított adatok már nem léteznek; azokat külön kezelni kell.
+.PP
+A kapcsolódó adatok nem titkosak szükségszerűen, de hitelesítettek. Egy üzenet fejlécében szerepelhet a címzett azonosítója, a protokoll verziója vagy egy munkamenet azonosítója. Ha ezeket nem adjuk át AAD-ként, egy támadó kicserélheti őket anélkül, hogy a tag hibát jelezne. A nyílt szöveg és a kapcsolódó adat határa legyen egyértelmű.
+.PP
+:3 btw, a „csak egy nonce, majd megoldjuk később” hozzáállás cooked. A nonce a séma biztonsági bemenete, nem egy opcionális metaadat.
+.SH
+Kulcskezelés és implementációs részletek
+.PP
+Egy alkalmazáskulcsot nem szabad közvetlenül ember által választott jelszóból létrehozni. Először a jelszó-KDF-et kell használni, majd a kapott értéket csak egy külön protokoll keretében származtatott kulcsnak tekinteni. Ha a kulcs már véletlenszerű, az HKDF vagy egy másik szabványos kulcsszármaztató lehet a megfelelő eszköz. A kulcsokat cél szerint kell szétválasztani.
+.PP
+A titkosítás előtt ellenőrizni kell a bemenetek méretét és formátumát. A túl nagy üzenet memóriát vagy erőforrást fogyaszthat, a rossz formátumú nonce pedig hibát okozhat. A library visszaadhat külön hibákat a kulcs, a nonce és a tag méretéről; ezeket ne kezeljük egyetlen sikeres eredményként. A fail closed elv szerint egy hibás hitelesítés nem adhat ki nyílt szöveget.
+.PP
+A kulcsok tárolásakor a hardveres kulcstár vagy egy auditált kulcskezelő rendszer előnyös lehet. A kulcs nem kerülhet forráskódba, konfigurációs fájlba vagy nyilvános naplóba. A kulcsrotáció során a régi kulcsot csak addig szabad megőrizni, amíg a régi adatokhoz szükség van rá. A kulcsok biztonságos törlése és a backupok kezelése külön feladat.
+.PP
+A tesztelésnek tartalmaznia kell a nonce-újrafelhasználást, a tag módosítását, a kapcsolódó adatok módosítását, a csonkított üzenetet és a rossz kulcsot. A negatív tesztek azt mutatják meg, hogy a rendszer zártan utasít-e el. A pozitív teszt önmagában csak azt bizonyítja, hogy a boldog út működik.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Teszteset@Várt eredmény
+Tag megváltoztatása@Elutasítás nyílt szöveg nélkül
+AAD megváltoztatása@Elutasítás ugyanazzal a hibával
+Nonce újrafelhasználása@A generálás megakadályozása vagy riasztás
+Rossz kulcs@Elutasítás és kulcsverzió-ellenőrzés
+Csonkítás@Elutasítás vagy biztonságos protokollhiba
+.TE
+.ps 10
+.vs 12
+.SH
+FIPS és szabványkörnyezet
+.PP
+Az AES algoritmus a FIPS 197 szerint szabványosított. A GCM üzemmód a NIST SP 800-38D keretében van leírva. A FIPS 140-3 azonban nem azt jelenti, hogy minden AES alapú kód automatikusan hitelesített modul. A modulhitelesítés, az engedélyezett algoritmus, az üzemmód és a kulcskezelés együtt számít.
+.PP
+A ChaCha20-Poly1305 széles körben használt AEAD séma, de nem lesz automatikusan FIPS-algoritmus csak azért, mert népszerű. Ha egy konkrét megfelelési követelmény AES-GCM-et ír elő, azt kell használni a jóváhagyott modulban. A CTR önmagában nem AEAD, a CBC pedig hitelesítés nélkül nem ad teljes védelmet. A szabvány neve nem helyettesíti a threat modellt.
+.PP
+A kulcshossz és a kulcsgenerálás is a megfelelés része. A 128 bites AES-kulcs és a 256 bites AES-kulcs külön biztonsági profilokat adhat, de egyik sem ment fel a helyes nonce-kezelés alól. A kulcsok élettartamát, a rotáció szabályait és a visszafejtési lehetőséget dokumentálni kell. :3
+.SH
+A XOR és a kulcsfolyam matematikai alapjai
+.PP
+A XOR művelet bitenként működik. Ha a két bemenet azonos, az eredmény nulla; ha különböznek, az eredmény egyes. Két fontos azonosság miatt hasznos a kulcsfolyam alapú titkosítás: P XOR K = C, és C XOR K = P. Ugyanakkor C1 XOR C2 = P1 XOR P2 is igaz, ha ugyanazt a K kulcsfolyamot használták. Ez a tulajdonság nem hiba a matematikában, hanem a nonce újrafelhasználás veszélye.
+.PP
+A CTR módban a kulcsfolyam blokkokat generál egy számlálóból. Egy üzeneten belül a számlálónak nem szabad ismétlődnie, különben két különböző nyílt szöveg ugyanazt a kulcsfolyam-szegmenst kaphatja. Egy üzenet és egy másik üzenet között szintén tilos a kulcs és a kezdőérték kombinációjának újrafelhasználása. A nonce ezért nem csupán véletlenszerű dísz: a kulcsfolyam egyediségének biztosítéka.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Művelet@Eredmény@Mit jelent a gyakorlatban
+P XOR K@C@Titkosítás
+C XOR K@P@Visszafejtés
+C1 XOR C2@P1 XOR P2@Nonce-újrafelhasználásnál információ szivároghat
+K1 XOR K2@Két kulcsfolyam különbsége@Nem helyettesíti a kulcs kezelését
+.TE
+.ps 10
+.vs 12
+.PP
+A XOR nem ad integritást. Egy támadó módosíthatja a titkosított bájtokat, és a módosítás hatása a nyílt szövegre is kiszámítható lehet, ha ismeri a kulcsfolyam szerkezetét vagy legalább részleteit. A CTR ezért nem helyettesíti a MAC-et vagy az AEAD-et. A GCM a CTR szerkezetet hitelesítéssel egészíti ki, de csak akkor, ha a nonce és a paraméterek helyesek.
+.PP
+A blokkméret és a kulcsméret is külön fogalom. Az AES blokkmérete 128 bit, míg a kulcs lehet 128, 192 vagy 256 bites. A CTR kulcsfolyamának bájtjai nem azonosak a kulcs bájtjaival; a számláló és a titkosító blokkok együtt határozzák meg őket. A padding pedig a nyílt szöveg blokkokba illesztéséről szól, nem a kulcsfolyam hosszáról.
+.PP
+Egy egyszerű laboratóriumi ellenőrzéshez elegendő kézzel kiszámolni néhány bájt XOR-ját. Ha a C1 és C2 értékek ismertek, a P1 XOR P2 eredmény azonnal látható. Ez a számolás nem biztonságos titkosítás, hanem a nonce hiba bemutatása. A valódi rendszerben a kulcsfolyamot nem szabad kézzel generálni vagy tárolni.
+.SH
+AEAD protokoll lépései és egy manipulációs példa
+.PP
+Az AEAD séma két fő műveletet ad: a seal és az open műveletet. A seal a kulcsot, a nonce-t, a kapcsolódó adatokat és a nyílt szöveget veszi bemenetként, majd titkosított szöveget és taget ad. Az open ugyanazokat a bemeneteket várja, és csak érvényes tag esetén adja vissza a nyílt szöveget. A hiba esetén nem szabad részleges vagy gyanús nyílt szöveget kiadni.
+.PP
+A kapcsolódó adatok kanonikus formátuma kritikus. Ha a fejléc egyik oldalon szóközökkel, a másik oldalon más sorrenddel kerül átadásra, ugyanaz a logikai adat különböző bájtfolyamként jelenhet meg. A protokoll ezért rögzítse a mezők sorrendjét, hosszát és kódolását. A nonce és a kulcs verziója is lehet AAD, hogy a régi és az új kulcs ne legyen felcserélhető.
+.PP
+Képzeljük el, hogy egy üzenet titkosított bájtjainak egyik bitjét megváltoztatják, de a tag változatlan marad. Az open műveletnek el kell utasítania az üzenetet. Ha ehelyett a rendszer a nyílt szöveget feldolgozza, a manipuláció sikeres lehet. Ugyanez igaz a kapcsolódó adatokra: ha egy támadó kicseréli a fejlécet, a tag ellenőrzésének hibát kell jelentenie.
+.PP
+Fontos különbség a replay elleni védelem. Egy érvényes taggal rendelkező üzenet újra elküldhető, és az AEAD önmagában nem tudja megállapítani, hogy ez ugyanaz a munkamenet vagy egy második elküldés. A replay védelméhez munkamenet azonosító, számláló, idő pecsét vagy egyéb protokollmechanizmus kell. A tag csak azt bizonyítja, hogy az adat és a kapcsolódó adatok sértetlenek.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l l.
+Manipuláció@AEAD eredmény@Szükséges kiegészítés
+Egy ciphertext bit módosítása@Tag hiba és elutasítás@Fail closed hibakezelés
+AAD módosítása@Tag hiba és elutasítás@Kanonikus kódolás
+Érvényes üzenet újraküldése@AEAD önmagában elfogadhatja@Replay védelem a protokollban
+Rossz nonce@A séma nem adhat biztonságos eredményt@Nonce állapot és kulcsverzió
+.TE
+.ps 10
+.vs 12
+.PP
+A protokoll állapotkezelése ezért legalább olyan fontos, mint a kriptográfiai library. A kulcs verzióját, a nonce állapotát és a munkamenet azonosítóját együtt kell tárolni. Ha egy szerver újraindul, a nonce számlálója ne álljon vissza nullára ugyanazzal a kulccsal. A kulcsrotációkor a régi és az új kulcs ne legyen véletlenül felcserélhető.
+.SH
+Kulcsrotáció, tárolás és üzemeltetés
+.PP
+A kulcsrotáció nem egyszerű csere a konfigurációban. Először meg kell határozni, mely adatok tartoznak a régi kulcshoz, és hogyan olvashatók vissza. Az új kulcsot külön azonosítóval kell ellátni, hogy a dekódolás tudja, melyik kulcsot használja. A régi kulcsot csak addig szabad megőrizni, amíg a régi adatokhoz szükség van rá.
+.PP
+A kulcs tárolásakor a hardveres kulcstár vagy egy auditált kulcskezelő rendszer csökkentheti a kiszivárgás kockázatát. A kulcs nem kerülhet forráskódba, naplóba vagy nyilvános konfigurációba. A memóriában lévő másolatokat a lehető legrövidebb ideig szabad tartani. A backupok és a helyreállítási folyamatok is tartalmazzák a kulcs verzióját és a hozzáférési jogokat.
+.PP
+A nonce állapotának helyreállítása különösen fontos újraindulás után. Ha egy számláló alapú séma a lemezről olvassa a következő értéket, a hibás másolat vagy a két szerver közötti szinkronizálás ismétlődést okozhat. A véletlenszerű nonce esetében sem szabad a generátor állapotát véletlenül visszaállítani. A kulcs és a nonce együtt alkotják a biztonsági tartományt.
+.PP
+A kulcsok szétválasztása megakadályozza, hogy egy protokollhiba az egyik célból a másikba terjedjen. A titkosítási kulcsot, a hitelesítési kulcsot és a kulcsrotációs kulcsot ne ugyanazzal a névvel vagy ugyanazzal a bájtfolyammal tároljuk. Ha HKDF-et használunk, a kontextus és a kulcscél legyen egyértelmű. A kulcs neve nem helyettesíti a tényleges szétválasztást.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Üzemeltetési esemény@Kötelező teendő
+Kulcsrotáció@Verzió, régi adatok és visszafejtés kezelése
+Szerver újraindulása@Nonce állapot ellenőrzése
+Backup visszaállítása@Kulcsverzió és hozzáférés ellenőrzése
+Naplóelemzés@Kulcs vagy nyílt szöveg kizárása
+.TE
+.ps 10
+.vs 12
+.SH
+Negatív tesztek és kódreview
+.PP
+A teszteknek nemcsak azt kell ellenőrizniük, hogy a helyes kulccsal sikerül-e a titkosítás. A következő eseteket külön kell futtatni: rossz kulcs, rossz nonce, módosított tag, módosított AAD, csonkított ciphertext, üres üzenet, maximális méretű üzenet és újraindulás utáni nonce állapot. A várt eredmény mindig zárt elutasítás legyen, ha a hitelesítés nem sikerül.
+.TP
+Tag ellenőrzése
+A library konstans idejű és megfelelő hitelesítési ellenőrzést használjon; a felhasználói kód ne adjon ki részletes különbséget.
+.TP
+AAD kanonizálása
+A mezők sorrendje, hossza és kódolása azonos legyen mindkét oldalon.
+.TP
+Nonce állapot
+A kulcs és a nonce kombinációja ne ismétlődjön újraindulás vagy replikáció után.
+.TP
+Nyílt szöveg kiadása
+A sikertelen hitelesítés után ne kerüljön ki a feldolgozott nyílt szöveg.
+.TP
+Kulcsverzió
+A régi és az új kulcs ne legyen felcserélhető a dekódolás során.
+.PP
+A kódreview során ellenőrizni kell, hogy nincs-e saját padding, saját MAC vagy saját nonce generálás. A library API-ja csak akkor biztonságos, ha a paramétereket helyesen adjuk át. A hibakezelésnek egységesnek kell maradnia, és a logban nem szabad a kulcsot vagy a nyílt szöveget rögzíteni. :3 A zöld teszt önmagában cooked állítás lehet, ha a threat modell üres.
+.SH
+A protokoll állapota és a replay védelem
+.PP
+Az AEAD azt biztosítja, hogy egy üzenet és a kapcsolódó adatok sértetlenek legyenek. Nem biztosítja azt, hogy az üzenet csak egyszer kerül feldolgozásra. Ha egy hálózati másolat vagy egy hibás kliens ugyanazt a titkosított üzenetet újraküldi, a tag érvényes marad. Ezért a protokoll szinten kell kezelni a sorozatszámot, a munkamenet azonosítóját és a már feldolgozott üzeneteket.
+.PP
+Egy munkamenet létrehozásakor a felek megegyeznek a kulcs verziójában, a kezdő sorozatszámban és a kapcsolódó adatok formátumában. Minden elfogadott üzenet után a sorozatszám nő. Ha egy üzenet kívül esik az elfogadott tartományon, a rendszernek el kell utasítania. A kulcsrotációkor az új munkamenetnek új azonosítóval kell kezdődnie, különben a régi és az új üzenetek összekeveredhetnek.
+.PP
+A kulcs megerősítése is külön lépés lehet. A kulcs megerősítése azt ellenőrzi, hogy a felek valóban ugyanazt a kulcsot és kontextust használják. Nem helyettesíti a nyilvános kulcs hitelesítését és nem ad MITM elleni védelmet. A két mechanizmust együtt kell tervezni.
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Protokoll mező@Miért szükséges
+Munkamenet azonosítója@A régi és az új forgalom szétválasztása
+Sorozatszám@Az újraküldés és a sorrend ellenőrzése
+Kulcs verziója@A dekódoláshoz tudni kell a kulcsot
+Kapcsolódó adat formátuma@A tag helyes kiszámításához
+.TE
+.ps 10
+.vs 12
+.SH
+A kulcs és a nonce életciklusa
+.PP
+A kulcs életciklusa a generálással kezdődik. A generáláshoz megbízható véletlenszám kell, majd a kulcsot külön azonosítóval és felhasználási céllal kell ellátni. A használat során a kulcs bájtjait nem szabad megváltoztatni, és a kulcsot nem szabad más célra átnézni. A tároláskor a hozzáférési jogokat és a backup szabályait is dokumentálni kell.
+.PP
+A nonce életciklusa a kulcshoz kötődik. Ha a kulcs változik, a nonce tartomány is változhat, de a régi kulcshoz tartozó nonce állapotot nem szabad törölni addig, amíg a régi adatok olvashatók. Ha a kulcs ugyanaz marad, a nonce állapotának megőrzése kötelező. A hibás helyreállítás ugyanazt a kockázatot hozza vissza, mint a tudatos újrafelhasználás.
+.PP
+A kulcs törlése nem varázslat. A memóriában lévő példányok, a swap, a dumpok és a backupok külön kezelést igényelnek. A kulcs nem kerülhet hibajelentésbe vagy tesztfájlba. Ha egy kulcs kiszivárgott, a rendszernek korlátoznia kell a kárt, és ellenőriznie kell, hogy mely üzeneteket érinti. :3
+.ps 7
+.vs 8
+.TS
+tab(@), allbox;
+l l.
+Életciklus szakasza@Biztonsági teendő
+Generálás@Megbízható véletlen és egyedi azonosító
+Tárolás@Korlátozott hozzáférés és verzió
+Használat@Cél szerint szétválasztott kulcs
+Rotáció@Régi adatok és visszafejtés kezelése
+Törlés@Memória, dump és backup kezelése
+.TE
+.ps 10
+.vs 12
 .SH
 Biztonsági határok
 .PP
-A CBC önmagában nem ad hitelesítést; a padding oracle és a nem hitelesített módok veszélyesek lehetnek. Az AEAD-et használjuk, amikor csak lehetséges. A libsodium secretbox ilyen magas szintű eszköz, de a kulcs és a nonce kezelése továbbra is a mi felelősségünk.
+A CBC önmagában nem ad hitelesítést; a padding oracle és a nem hitelesített módok veszélyesek lehetnek. Az AEAD-et használjuk, amikor csak lehetséges. Egy auditált library magas szintű AEAD-eszköze ilyen séma lehet, de a kulcs és a nonce kezelése továbbra is a mi felelősségünk. Nem kell és nem szabad saját AEAD-sémát írni.
 .PP
-:3 btw, a „mi van, ha újrahasználjuk a nonce-t?” kérdés nem elméleti dilemmasor.
+A nyers CTR kulcsfolyam újrafelhasználása két üzenetre cooked. Az ECB ismétlődő mintázatokat hagyhat, a CBC padding oracle-t okozhat, a GCM pedig nonce-hibánál súlyos kárt okozhat. A tag megváltoztatása, a kapcsolódó adat módosítása és a csonkított üzenet mind elutasítandó. A hibakezelésnek nem szabad nyílt szöveget kiadnia.
+.PP
+:3 Real talk: a „mi van, ha újrahasználjuk a nonce-t?” kérdés nem elméleti dilemmasor. A kulcs és a nonce együtt határozzák meg a kulcsfolyamot, ezért a fegyelem nem opció.
 .SH
 Gyakorlatok
 .TP
 1
-Miért veszélyes az ECB? Megoldás: az azonos blokkok azonos kimenetet adhatnak, ezért mintázat maradhat.
+A korábbi CTR-példa szerint C1 XOR C2 minden bájtja 10 hexadecimális. Igaz-e, hogy a támadó így közvetlenül megkapja P1 és P2 értékét? Megoldás: nem. A táblázat azt mutatja, hogy C1 XOR C2 = P1 XOR P2, vagyis a két nyílt szöveg XOR-ja ismert. Ha az egyik üzenet ismert, a másik részben rekonstruálható. A védelem a kulcsfolyam egyedi használata, nem az, hogy a XOR művelet önmagában titkos.
 .TP
 2
-Mi történik CTR-ben nonce-újrafelhasználáskor? Megoldás: a kulcsfolyam ismétlődik, és a két titkosított üzenet XOR-ja felfedheti a nyílt szövegek XOR-ját.
-.TP
-3
-Mi az AEAD előnye a nyers CBC-hez képest? Megoldás: a titkosítás és a hitelesítés együtt van kezelve.
+Egy alkalmazás CBC-t használ, de a padding hibájára és a rossz üzenetre különböző hibaüzenetet ad. Milyen AEAD alapú megoldást kell választani, és miért? Megoldás: egy auditált AEAD séma, például AES-GCM vagy ChaCha20-Poly1305, a környezeti követelmények szerint. Az AEAD a titkosítást és a hitelesítést együtt kezeli, így nem kell saját padding oracle-t vagy MAC-eljárást tervezni. A nonce és a kulcs kezelése továbbra is kötelező.
 .SH
 Összefoglaló
 .PP
-A szimmetrikus titkosítás gyors, de a mód és a nonce a biztonság kulcsa. Az AEAD a jó alapértelmezés. :3
+A szimmetrikus titkosítás gyors, de a mód és a nonce a biztonság kulcsa. Az AEAD a jó alapértelmezés, mert a titkosítást és a hitelesítést együtt kezeli. Az AES, a CBC, a CTR és a GCM nem helyettesítik a kulcskezelést és a helyes hibakezelést. :3 A kulcs, a nonce és a kapcsolódó adatok együtt alkotják a biztonságos séma alapját.
