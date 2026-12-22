@@ -47,6 +47,219 @@ Minden idézet kizárólag itt szerepel. A törzsfejezetekben nincs inline hivat
 .ps 10
 .vs 12
 .SH
+A források használati rendje
+.PP
+A függelék nem díszítő linkgyűjtemény, hanem a könyv bizonyíték-kezelési része. Minden törzsfejezetben szereplő algoritmus-, szabvány- vagy verzióállításhoz itt kell megtalálni a forrást. A törzsfejezetekben nincs inline URL és nincs azonosítós hivatkozás; az azonosítók csak ebben a függelékben értelmezhetők.
+.PP
+A forrás bejegyzése három dolgot rögzít: a dokumentum azonosítóját, a lekérdezés dátumát és a státusz megjegyzését. A dátum nem dísz: egy szabvány visszavont, történeti vagy frissítés alatt álló állapota időben változhat. A könyv ezért a lekérdezés UTC dátumához köti az állítást, nem azt feltételezi, hogy a forrás örökké változatlan marad.
+.PP
+A vendored snapshot-ek külön kategóriát alkotnak. A libsodium és LibreSSL forrásrepói a vendor/ alatti másolatok forrásai, nem futtatandó dependency-k. A snapshot-ek upstream fájljai érintetlenek; a whitespace-hibáik nem lettek átírva, mert a forráskód integritása fontosabb, mint a látszólagos rend.
+.SH
+Szabványcsaládok és felhasználási mátrix
+.PP
+Az RFC-dokumentumok a protokoll- és algoritmus-leírások elsődleges forrásai. Az Argon2, EdDSA, X25519, HKDF, scrypt, PKCS és TLS leírások külön RFC-kben szerepelnek. A könyvben a fogalmi fejezetek ezekre a dokumentumokra támaszkodnak, de a törzs szövegében nincs közvetlen link.
+.PP
+A NIST FIPS-dokumentumok az algoritmus- és modul-szabványokat adják. A FIPS 140-3 a modulhitelesítés keretrendszere, a FIPS 197 az AES, a FIPS 180-4 upd1 a SHA-2, a FIPS 202 a SHA-3, a FIPS 186-5 pedig a digitális aláírások szabványa. A posztkvantum-szabványok a FIPS 203, 204 és 205 alatt szerepelnek.
+.PP
+A NIST SP-dokumentumok a kulcskezelést, a véletlen generálást és a működési módokat tárgyalják. A CMVP oldala a modulhitelesítési folyamatot és a listázott státuszokat adja. A CMVP nem ugyanaz, mint egy algoritmus specifikációja; a két fogalmat nem szabad felcserélni.
+.PP
+Az OWASP jelszótárolási útmutató a gyakorlati hibák elkerüléséhez ad ellenőrzőlistát. A project oldalak, mint a libsodium, LibreSSL és OpenSSH, a megvalósítás és a verzió kontextusát adják. A forrásrepók a forráskód integritását és a vendoring alapját biztosítják.
+.SH
+Történeti kiadások és átmenetek
+.PP
+A FIPS 140-2 csak történeti vagy átmeneti kontextusban használható. A CMVP oldalán szereplő átmeneti szabályok miatt a régi tanúsítványokat és dokumentumokat nem szabad automatikusan aktuális ajánlásként kezelni. A migrációnál a meglévő tanúsítvány érvényességét és az új követelményeket külön kell ellenőrizni.
+.PP
+A FIPS 186-4 2024-ben visszavont, a helyébe a FIPS 186-5 lépett. A régi aláírási példák csak történeti magyarázathoz jók. A FIPS 196 entity-authentication szabvány 2015-ben visszavont; a modern hitelesítési modellek nem ezen az egyetlen dokumentumon alapulnak.
+.PP
+A 2012-es FIPS 180-4 kiadás visszavont és az upd1 helyettesítette. A TLS 1.3 korábbi RFC 8446 leírása is történeti; az RFC 9846 az aktuális specifikáció. A régi és új dokumentumok keverése hibás paraméterválasztáshoz vezethet, ezért a státusz mindig a lekérdezés dátumával együtt értendő.
+.PP
+A FIPS 198-1 HMAC-szabvány oldalán visszavonási és SP 800-224-átviteli tervezés szerepel a lekérdezett változaton. Ez nem azt jelenti, hogy a HMAC azonnal használhatatlan; azt jelenti, hogy a státuszt és a migrációs tervet újra kell értékelni. A könyv nem rejti el ezt a bizonytalanságot.
+.SH
+Vendored források és licencjegyzet
+.PP
+A libsodium snapshot a vendor/libsodium/ könyvtárban található. A forráskód a secretbox, box, sign és KDF API-k megértéséhez használható, de a könyv nem telepíti, fordítja vagy futtatja a library-t. A snapshot upstream fájljai érintetlenek; a whitespace-hibák és a régi kódolási minták nem lettek átírva.
+.PP
+A LibreSSL snapshot a vendor/libressl/ könyvtárban található. A portable forrásrepó főként porting és build kontextust ad; nem minden algoritmusimplementáció ugyanabban a fában szerepel. A könyv ezért nem állít olyan algoritmusfájlról, amely nincs a snapshot-ben. A forráskód olvasása nem egyenlő a library használatával.
+.PP
+A vendored források licencét és upstream státuszát a projekt dokumentációjában külön kell követni. A snapshot nem automatikusan aktuális kiadás; a biztonsági frissítéseket és a licencváltozásokat külön review kell követnie. A könyv célja a forráskód megértése, nem a függőségek vak frissítése.
+.SH
+A forrásellenőrzés gyakorlati lépései
+.PP
+Először azonosítsd a állítást: algoritmus, protokoll, verzió vagy státusz. Másodszor keresd meg a megfelelő forrást a függelékben. Harmadszor ellenőrizd a kiadás dátumát és a visszavonási megjegyzést. Negyedszer kösd a állítást a konkrét fejezethez, és csak ezután használd a következtetést.
+.PP
+A forrásellenőrzés negatív esetei is fontosak: ha egy forrás nem létezik, ha a verzió régebbi, vagy ha a státusz visszavont, azt jelezni kell. A hiányzó forrás nem jelentheti azt, hogy az állítás igaz; a könyv ilyenkor bizonytalanságot jelöl. :3 cooked hiba a forrást csak azért elfogadni, mert jól hangzik.
+.PP
+A review végén a függeléknek önállóan is értelmezhetőnek kell lennie. Egy olvasó a törzsfejezetek nélkül is láthatja, mely forrásokból származik az információ, milyen dátummal és milyen státusszal. A könyv nem rejti el a történeti kiadásokat és a vendored snapshot korlátait.
+.SH
+RFC-források részletes magyarázata
+.PP
+Az Argon2 RFC a jelszó-KDF szerkezetét és paramétereit írja le. A könyvben a KDF-fejezet a fogalmi alapot adja, de a konkrét paraméterválasztás a használati eset és a biztonsági követelmények függvénye. A forrás nem azt mondja meg automatikusan, hogy egy adott library telepítve van vagy helyesen van konfigurálva.
+.PP
+Az EdDSA és Ed25519 RFC-k az aláírási szerkezetet és a kulcskezelést tárgyalják. A nyilvános kulcs önmagában nem azonosítós bizonyíték; a hitelesítéshez a kulcs tulajdonosát is igazolni kell. A X25519 RFC a kulcscserét és a görbe paramétereit adja, nem egy teljes protokollt.
+.PP
+A HKDF RFC az extract-and-expand lépéseket írja le. A salt és az info szerepe különbözik: az egyik kontextust, a másik célt azonosít. A scrypt RFC a memóriahabárú KDF-et tárgyalja, amely a jelszóvédelem egyik példája. A PKCS RFC a RSA kulcsformátumokat és padding sémákat adja.
+.PP
+A TLS RFC-k a protokoll verzióit és a biztonsági követelményeket írják le. A korábbi RFC 8446 történeti, az RFC 9846 az aktuális TLS 1.3 specifikáció. A régi TLS verziók csak migrációs kontextusban szerepelhetnek, minimális verzióval és downgrade védelemmel.
+.SH
+NIST FIPS-források részletes magyarázata
+.PP
+A FIPS 140-3 a modulhitelesítés keretrendszere. A modul határai, a biztonsági szintek, a jóváhagyott algoritmusok és a CMVP-listázás együtt értelmezendők. A szabvány nem azt jelenti, hogy egy alkalmazás minden kódja biztonságos.
+.PP
+A FIPS 197 az AES algoritmust írja le. A FIPS 180-4 upd1 a SHA-2, a FIPS 202 a SHA-3 családot adja. A FIPS 186-5 a digitális aláírások szabványa, a FIPS 198-1 a HMAC specifikációja. A posztkvantum-szabványok a FIPS 203, 204 és 205 alatt szerepelnek.
+.PP
+A FIPS 199 és 200 a biztonsági besorolást és a minimumkövetelményeket tárgyalja. A FIPS 201-3 a PIV azonosítási keretrendszere. Ezek a dokumentumok a rendszer governance oldalát adják, nem helyettesítik a konkrét kriptográfiai megvalósítást.
+.PP
+A történeti FIPS 140-2, 186-4, 196 és a 2012-es FIPS 180-4 csak kontextusban használhatók. A visszavonási dátumok és az átmeneti szabályok a lekérdezés dátumával együtt értelmezendők. A könyv nem rejti el ezt a státuszbeli bonyolultságot.
+.SH
+NIST SP-források és CMVP
+.PP
+A NIST SP-dokumentumok a kulcskezelést, a véletlen generálást és a működési módokat tárgyalják. A CMVP oldala a modulhitelesítési folyamatot és a listázott státuszokat adja. A CMVP nem algoritmus specifikáció; a két fogalom nem csereszabatos.
+.PP
+A modulhitelesítésnél a modul neve, verziója, környezete és tanúsítványa együtt kell legyen. A algoritmus megfelelését külön kell dokumentálni. A CMVP-listázatlan állítás nem bizonyíték, még ha a library népszerű is.
+.PP
+A SP-források segítenek a paraméterválasztásban, de a konkrét alkalmazás review-ját nem helyettesítik. A kulcs életciklusa, a véletlen forrás és a visszavonás külön dokumentálandó. A review a modellre és a megvalósításra együtt vonatkozik.
+.SH
+OWASP és project oldalak
+.PP
+Az OWASP jelszótárolási útmutató a gyakorlati hibák elkerüléséhez ad ellenőrzőlistát. A libsodium, LibreSSL és OpenSSH project oldalak a megvalósítás és a verzió kontextusát adják. A projekt oldal verziószáma nem automatikusan aktuális ajánlás.
+.PP
+A libsodium dokumentáció a magas szintű API-kat és a biztonsági ajánlásokat mutatja be. A LibreSSL oldal a projekt státuszát és a kiadási kontextust adja. Az OpenSSH oldal az eszközcsomag verzióját és dokumentációját mutatja; a könyv nem kötelező futtatása.
+.PP
+A project oldalak és a forrásrepók külön kategóriát alkotnak. Az oldal leírja a projektet, a repó pedig a forráskódot adja. A vendored snapshot a repó egy másolata, nem automatikusan a legfrissebb kiadás. A biztonsági frissítéseket külön kell követni.
+.SH
+Vendored snapshot ellenőrzési munkafüzet
+.PP
+Első lépés: azonosítsd a snapshot helyét és forrásrepóját. A libsodium a vendor/libsodium/, a LibreSSL a vendor/libressl/ alatt található. Ellenőrizd, hogy a hivatkozott fájl valóban létezik-e; ne állíts olyan algoritmusfájlról, amely nincs a snapshot-ben.
+.PP
+Második lépés: olvasd a forráskódot és jegyezd fel a használati korlátokat. A secretbox easy wrapper a MAC és ciphertext logikai rétegét mutatja, de nem bizonyítja a teljes protokoll biztonságát. A LibreSSL portable snapshot főként porting és build kontextust ad.
+.PP
+Harmadik lépés: ellenőrizd a snapshot érintetlenségét. Az upstream whitespace-hibák nem lettek átírva, mert a forrás integritása fontosabb a látszólagos rendnél. A snapshot nem automatikusan aktuális; a biztonsági frissítéseket külön review kell követnie.
+.PP
+Negyedik lépés: dokumentáld a licencet és a forrás dátumát. A vendored forrás nem automatikusan engedélyezett futtatásra. Ha a library-t mégis használni akarod, külön engedély, fordítási teszt és rollback terv kell.
+.SH
+Forrásellenőrzési gyakorlatok és megoldások
+.TP
+1
+Miért kell a lekérdezés dátuma a forrásbejegyzéshez? Megoldás: a státusz és a verzió időben változhat, ezért a dátum nélkül az állítás nem reprodukálható.
+.TP
+2
+Mi a különbség a project oldal és a forrásrepó között? Megoldás: az oldal a projekt kontextusát, a repó a forráskódot adja.
+.TP
+3
+Miért nem elég a vendored snapshot a FIPS-megfeleléshez? Megoldás: a forráskód elemzéséhez jó, de a modulhitelesítéshez CMVP-bizonyíték kell.
+.TP
+4
+Miért nem írjuk át az upstream whitespace-hibákat? Megoldás: a snapshot integritása és a forráskód változatlansága fontosabb a látszólagos rendnél.
+.TP
+5
+Mi a teendő, ha egy forrás visszavont? Megoldás: történeti kontextusként jelöld, és ellenőrizd az aktuális kiadást vagy migrációs tervet.
+.SH
+Forráskategóriák annotált jegyzéke
+.PP
+A függelék nem egyszerű linkgyűjtemény: minden forrást a szerepe és a korlátai szerint kell annotálni. A következő csoportosítás a meglévő S01–S35 azonosítókra épül, a lekérdezés dátuma 2026-12-22 UTC. A csoportosítás nem helyettesíti a konkrét dokumentum elolvasását, és nem jelent automatikus aktualitást.
+.TP
+RFC primer források
+Az S01–S05, S15, S16, S31 és S32 az Argon2, EdDSA, X25519, HKDF, scrypt, PKCS és TLS témák primer leírásai. Ezek az algoritmus vagy protokoll szerkezetét adják, nem egy adott library telepítését vagy helyes konfigurációját.
+.TP
+NIST FIPS-források
+Az S06–S08, S19–S30 és S33 a modul-, algoritmus- és governance szabványokat adják. A FIPS 140-3 modulhitelesítés, a többi dokumentum más réteget ír le; a kettőt nem szabad felcserélni.
+.TP
+NIST SP és CMVP
+Az S09, S10, S17 és S18 a kulcskezelést, a véletlen generálást, a GCM működési módot és a modulhitelesítési folyamatot tárgyalja. Egy SP-dokumentum vagy CMVP-oldal nem bizonyítja egy konkrét alkalmazás teljes biztonságát.
+.TP
+Gyakorlati és projektoldalak
+Az S11–S14 az OWASP jelszótárolási útmutatót, valamint a libsodium, LibreSSL és OpenSSH projekt kontextusát adják. Ezek nem normatív szabványok, és a verziómegjegyzésük sem automatikusan aktuális ajánlás.
+.TP
+Forrásrepók
+Az S34 és S35 a libsodium és LibreSSL forrásrepóit jelöli vendored snapshot kontextusban. A repó a forráskódot adja, nem futtatási engedélyt, nem licencellenőrzést és nem CMVP-bizonyítékot.
+.PP
+Egy jó annotáció három kérdésre válaszol: mi a forrás feladata a könyvben, milyen státusszal szerepel, és mi nem következik belőle? Ha egy állítás nem fér bele ezekbe a keretekbe, a forrás nem támasztja alá. :3 a hivatkozás nem bizonyíték önmagában, hanem csak a bizonyítékhoz vezető út kezdete.
+.SH
+Státuszkategóriák és idézési szabályok
+.PP
+A státusz nem egyetlen igen/nem érték. A visszavont dokumentum történeti hivatkozás lehet, de nem aktuális ajánlás. Az obsoleted státusz azt jelzi, hogy egy későbbi dokumentum váltotta fel a leírást; a superseded kifejezés a kiadások helyettesítését írja le. A historical címke kontextust ad, a lekérdezés dátuma pedig azt rögzíti, hogy mely állapotról beszélünk.
+.TP
+Visszavont
+A dokumentum hivatalos státusza visszavont. A régi példák történeti magyarázatra használhatók, új paraméterajánlásként nem. A visszavonás nem jelenti automatikusan, hogy minden régi implementáció azonnal biztonsági hiba.
+.TP
+Obsoleted vagy helyettesített
+Egy újabb dokumentum a korábbi leírást felváltotta. A hivatkozásnál meg kell nevezni az új dokumentumot és a migrációs korlátot; a régi szöveget nem szabad csendben aktuálisnak nevezni.
+.TP
+Tervezési megjegyzés
+Ha az oldal csak visszavonási vagy átviteli tervezést említ, azt nem szabad már megtörtént visszavonásként idézni. A S24 ilyen megjegyzése külön státusz, nem engedély a bizonytalanság elhallgatására.
+.TP
+Lekérdezés dátuma
+A dátum a pillanatfelvétel része. Egy későbbi olvasó csak akkor tudja reprodukálni az állítást, ha látja a dátumot és a konkrét dokumentumot.
+.PP
+A megvizsgált példák: a S28 FIPS 140-2 oldala történeti vagy átmeneti kontextus; a S29 FIPS 186-4 2024. február 3-án visszavont, helyette a S19 FIPS 186-5 szerepel; a S30 FIPS 196 2015. október 19-én visszavont; a S33 2012-es FIPS 180-4 kiadás visszavont és az S07 upd1 helyettesítette. A S32 RFC 8446 obsoleted státusza az S04 RFC 9846 felé mutat. Ezek a megjegyzések a függelék meglévő lekérdezési állapotára vonatkoznak, nem új élő ellenőrzésre.
+.SH
+Vendored snapshot: eredet, licenc és forráskód-kizárólagosság
+.PP
+A vendored snapshot nem azt jelenti, hogy a könyvnek használnia kell a library-t. A snapshot a forráskód olvasásához és az upstream eredet vizsgálatához használható. A libsodium a vendor/libsodium/ alatt, a LibreSSL a vendor/libressl/ alatt szerepel a meglévő leírás szerint; mindkettő forrásrepója az S34 illetve S35 azonosítóhoz kapcsolódik.
+.TP
+1. eredet
+Rögzíteni kell a snapshot helyét, az upstream repót és, ha rendelkezésre áll, a verziót, tag-et vagy commit azonosítót. Ha ez nem ismert, az állapot „nem rögzítve”, nem kitalált érték.
+.TP
+2. integritás
+Ellenőrizni kell a fájllistát és, ha lehetséges, egy snapshot hash-t. Az upstream whitespace-hibákat nem szabad átírni, mert a forrás integritása fontosabb a látszólagos rendnél.
+.TP
+3. licenc és értesítések
+A licencet és a biztonsági értesítéseket külön review kell követnie. A snapshot jelenléte nem jelent automatikus jogi vagy biztonsági jóváhagyást.
+.TP
+4. forráskód-kizárólagosság
+A könyv nem telepíti, nem fordítja és nem futtatja a library-t. A forrásolvasás nem bizonyítja a futtatási viselkedést, a modulhitelesítést vagy az aktuális upstream státuszt.
+.TP
+5. frissítés és rollback
+Ha egy snapshot frissül, a változást, a kompatibilitást és a rollback tervet külön dokumentálni kell. A verziószám önmagában nem review.
+.PP
+Egy példás eredet rekord így nézhet ki: snapshot vendor/libsodium/; upstream S34; verzió vagy commit nem rögzítve ebben a gyakorlatban; felhasználás kizárólag forrásolvasás; licenc review szükséges; futtatás nem történt. Ez tudatosan nem állít konkrét commit azonosítót vagy fájl tartalmát, amelyet nem ellenőriztünk. A hiányzó adat bizonytalanság, nem üres dísz. :3 btw, a snapshot nem varázslat.
+.SH
+Citation audit: megoldott gyakorlatok
+.PP
+A citation audit célja, hogy egy állításhoz ténylegesen létező, azonosítható és megfelelő kategóriájú forrás tartozzon. Minden gyakorlatnak van megoldása; a feladat nem a linkgyűjtés, hanem a bizonyíték hiányának felismerése.
+.TP
+1. gyakorlat
+Egy forrásbejegyzésben hiányzik a lekérdezés dátuma. Mi a hiba?
+.PP
+Megoldás: a státusz és a verzió időben változhat, ezért az állítás nem reprodukálható. A dátumot és a dokumentum azonosítóját pótolni kell.
+.TP
+2. gyakorlat
+Egy projektoldalt idézünk forráskód státuszbizonyítékaként. Mi a kategóriahiba?
+.PP
+Megoldás: a projektoldal kontextust ad, a forrásrepó pedig a forráskódot. A snapshot verzióját és tartalmát külön kell rögzíteni; a projektoldal önmagában nem bizonyítja a vendored kódot.
+.TP
+3. gyakorlat
+Egy új aláírási fejezet a S29 FIPS 186-4 dokumentumot aktuális ajánlásként használja. Mi a teendő?
+.PP
+Megoldás: a hivatkozást történeti kontextusként jelölni kell, és a S19 FIPS 186-5 státuszát és paramétereit kell értékelnie. A visszavonás nem törli a régi dokumentumot, de nem is aktuális ajánlás.
+.TP
+4. gyakorlat
+A S24 oldalán visszavonási tervezés szerepel. Lehet-e azt írni, hogy a HMAC már visszavont?
+.PP
+Megoldás: nem. A tervezési megjegyzés nem azonos a már megtörtént visszavonással. A lekérdezés dátumával együtt kell leírni a státuszt és a migrációs bizonytalanságot.
+.TP
+5. gyakorlat
+Egy vendored snapshot alapján azt állítjuk, hogy a modul CMVP-tanúsítvánnyal rendelkezik. Elfogadható?
+.PP
+Megoldás: nem. A forráskód elemzéséhez a snapshot hasznos, de a modulhitelesítéshez külön CMVP-bizonyíték kell. A két bizonyítéktípus nem helyettesíti egymást.
+.TP
+6. gyakorlat
+Egy törzsfejezetben inline URL vagy Sazonosító jelenik meg. Mi a strukturális hiba?
+.PP
+Megoldás: a hivatkozásokat csak a 18-as függelékben szabad tartalmazni. A törzsfejezetben a fogalmi leírás maradjon, a forrás azonosítója pedig a függelékben legyen.
+.TP
+7. gyakorlat
+Ugyanaz az Sazonosító két különböző URL-hez tartozik. Mi a kockázat?
+.PP
+Megoldás: az azonosító kétértelművé válik, és a review nem tudja eldönteni, melyik dokumentumra vonatkozik az állítás. Minden forráshoz egyedi azonosító és egyértelmű bejegyzés kell.
+.TP
+8. gyakorlat
+Egy verzióállítás csak egy projektoldal verziómegjegyzésére épül. Elég ez?
+.PP
+Megoldás: nem automatikusan. Rögzíteni kell a konkrét snapshot verzióját vagy commit azonosítót, és külön jelezni, ha az upstream aktuális állapota nem ellenőrzött. A projektoldal kontextus, nem snapshot azonosító.
+.PP
+A citation audit végén minden állításhoz három mező tartozik: forrásazonosító, státusz és korlát. Ha valamelyik hiányzik, az állítás bizonytalan. A review nem törölheti a hiányzó bizonyítékot, csak láthatóvá teheti. :3 a hiányzó hivatkozás nem apró hiba, hanem üres hely a bizonyítékláncban.
+.SH
 Státusz- és licencjegyzet
 .PP
 A FIPS 140-2, 186-4, 196 és a 2012-es FIPS 180-4 csak történeti kontextusban szerepel. A FIPS 198-1 oldalán szereplő visszavonási tervezést a lekérdezés dátumával együtt kell értékelni. A libsodium és LibreSSL snapshot-ek upstream forrásfájljai érintetlenek; a whitespace-hibáik nem lettek átírva.
