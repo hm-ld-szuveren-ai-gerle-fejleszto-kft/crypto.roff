@@ -17,6 +17,7 @@ CHAPTERS = [
     "16-secure-implementation", "17-capstone", "18-references",
 ]
 INSTRUCTIONAL = set(CHAPTERS[1:-1])
+MIN_CHAPTER_BYTES = 24576
 HEADINGS = (
     "Cél és előfeltételek", "Fogalmak", "Munkált példa",
     "Biztonsági határok", "Gyakorlatok", "Összefoglaló",
@@ -48,6 +49,14 @@ def check(condition, message):
         raise AssertionError(message)
 
 
+def check_chapter_size(name, text):
+    size = len(text.encode("utf-8"))
+    check(
+        size >= MIN_CHAPTER_BYTES,
+        f"{name}: {size} bytes; minimum {MIN_CHAPTER_BYTES} bytes",
+    )
+
+
 def read_chapters(selected):
     master_path = ROOT / "report.roff"
     check(master_path.is_file(), "report.roff is missing")
@@ -58,6 +67,7 @@ def read_chapters(selected):
         path = ROOT / "chapters" / f"{name}.roff"
         check(path.is_file(), f"missing {path.relative_to(ROOT)}")
         text = path.read_text(encoding="utf-8")
+        check_chapter_size(name, text)
         check(f"@section {name}" in text, f"missing section marker: {name}")
         check(f".so chapters/{name}.roff" in master, f"master does not include {name}")
         if name in INSTRUCTIONAL:
