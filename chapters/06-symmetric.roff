@@ -1,0 +1,61 @@
+.\" @section 06-symmetric
+.NH
+6. Szimmetrikus titkosítás és AEAD
+.SH
+Cél és előfeltételek
+.PP
+:3 Ugyanaz a kulcs mindkét oldalon? Igen, de a mód és a nonce legalább olyan fontos, mint az algoritmus.
+.PP
+Előfeltétel a bitek, a XOR és a kulcs fogalma. A fejezet az AES-t, a blokkmódokat, a GCM-et és a ChaCha20-Poly1305-öt tárgyalja.
+.SH
+Fogalmak
+.TP
+Blokk-titkosítás
+Fix méretű blokkokat alakít kulccsal; az AES 128 bites blokkokat használ.
+.TP
+Mód
+Azt írja le, hogyan kapcsolódnak a blokkok egymáshoz; az ECB, CBC, CTR és GCM más kockázatokat hordoz.
+.TP
+AEAD
+Hitelesített titkosítás kapcsolódó adatokkal; a titkosítás és az integritás együttes védelme.
+.TP
+Nonce
+Egyszer használatos szám a kulcs és az algoritmus kombinációjában; soha nem szabad újrahasználni ugyanazzal a kulccsal.
+.SH
+Munkált példa
+.PP
+A CTR módban a kulcsfolyam XOR-olt a szöveggel. Ha ugyanazt a kulcsfolyamot két üzenetre használjuk, akkor C1 XOR C2 = P1 XOR P2, mert a kulcsfolyam kiesik. Ezért a nonce-újrafelhasználás cooked.
+.PP
+Az AES-256 kulcsa 32 bájt. A GCM hitelesített módot ad, de a nonce-kezelés itt is kritikus. A ChaCha20-Poly1305 hasonló célokat szolgál más szerkezettel.
+.TS
+tab(@);
+allbox;
+l l
+l l.
+Mód@Fő kockázat vagy használat
+ECB@Ismétlődő blokkok mintázata
+CBC@Padding és láncolás
+CTR@Nonce-újrafelhasználás
+GCM@AEAD és nonce-fegyelem
+.TE
+.SH
+Biztonsági határok
+.PP
+A CBC önmagában nem ad hitelesítést; a padding oracle és a nem hitelesített módok veszélyesek lehetnek. Az AEAD-et használjuk, amikor csak lehetséges. A libsodium secretbox ilyen magas szintű eszköz, de a kulcs és a nonce kezelése továbbra is a mi felelősségünk.
+.PP
+:3 btw, a „mi van, ha újrahasználjuk a nonce-t?” kérdés nem elméleti dilemmasor.
+.SH
+Gyakorlatok
+.TP
+1
+Miért veszélyes az ECB? Megoldás: az azonos blokkok azonos kimenetet adhatnak, ezért mintázat maradhat.
+.TP
+2
+Mi történik CTR-ben nonce-újrafelhasználáskor? Megoldás: a kulcsfolyam ismétlődik, és a két titkosított üzenet XOR-ja felfedheti a nyílt szövegek XOR-ját.
+.TP
+3
+Mi az AEAD előnye a nyers CBC-hez képest? Megoldás: a titkosítás és a hitelesítés együtt van kezelve.
+.SH
+Összefoglaló
+.PP
+A szimmetrikus titkosítás gyors, de a mód és a nonce a biztonság kulcsa. Az AEAD a jó alapértelmezés. :3
