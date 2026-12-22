@@ -4,23 +4,56 @@
 .SH
 Cél és előfeltételek
 .PP
-:3 A hash nem titkosítás, hanem ujjlenyomat-készítés. A MAC pedig nem ugyanaz, csak mert mindkettő rövid kimenetet ad.
+:3 A hash nem titkosítás, hanem ujjlenyomat-készítés. A MAC pedig nem ugyanaz, csak mert mindkettő rövid kimenetet ad. A fejezet a SHA családot, a SHA-3-at, a BLAKE2-t, a HMAC-et és az HKDF-et építi fel, de ezeket külön feladat szerint kezeli.
 .PP
-Előfeltétel a bitek és a moduláris aritmetika alapjai. A fejezet a SHA családot, a SHA-3-at, a BLAKE2-t, a HMAC-et és az HKDF-et építi fel.
+Előfeltétel a bitek és a moduláris aritmetika alapjai. A SHA-256 és a SHA-3 eltérő szerkezettel működik; a HMAC egy hash alapú hitelesítő szerkezet, az HKDF pedig kulcsszármaztatási eljárás. A példák ismert tesztvektorokat használnak, nem éles kulcsokat és nem futtatandó kriptográfiai kódot.
+.PP
+A cél három különbség megértése. A hash kulcs nélküli ujjlenyomatot készít, a HMAC kulccsal hitelesít, az HKDF pedig bemeneti kulcsanyagból több kulcsot származtat. A gyors hash jelszótárolásra nem megfelelő, mert a támadó sok találgatást végezhet el olcsón. A KDF-ek és a jelszótárolási eljárások külön fejezetet kapnak.
 .SH
 Fogalmak
 .TP
 Hash függvény
-Bemenetből fix méretű ujjlenyomatot készít; ideális esetben preimage- és kolíziórezisztens.
+Bemenetből fix méretű ujjlenyomatot készít; ideális esetben preimage- és kolíziórezisztens. A kulcs nélküli hash nem titkosít és nem hitelesít automatikusan.
+.TP
+Preimage-rezisztencia
+Nehéz olyan bemenetet találni, amely egy adott ujjlenyomatot ad. A második preimage és a kolíziórezisztencia külön tulajdonságok, nem szinonimák.
 .TP
 HMAC
-Titkos kulccsal kombinált hash-alapú üzenethitelesítés; nem egyszerű nyers hash.
+Titkos kulccsal kombinált hash-alapú üzenethitelesítés; nem egyszerű nyers hash. A kulcs és az üzenet szerepe eltérő, és a hitelesítő ellenőrzése is külön lépés.
 .TP
 HKDF
-HMAC-alapú extract-and-expand kulcsszármaztatás; kulcsanyag származtatására való, nem jelszótárolásra.
+HMAC-alapú extract-and-expand kulcsszármaztatás; kulcsanyag származtatására való, nem jelszótárolásra. A salt és az info a kontextust és a származtatás célját írja le.
 .TP
 Kolízió
-Két különböző bemenet ugyanazt a kimenetet adja; a jó hash ezt nehézzé teszi.
+Két különböző bemenet ugyanazt a kimenetet adja; a jó hash ezt nehézzé teszi. A kolízió rezisztencia nem azt jelenti, hogy két bemenet soha nem adhat azonos értéket.
+.TP
+Extract and expand
+Az HKDF első lépése a bemeneti kulcsanyagot HMAC segítségével egy köztes kulcsba sűríti. A második lépése HMAC-lánccal a kívánt hosszúságú kulcsanyagot állítja elő.
+.TP
+Salt és info
+A salt a származtatás bemeneti kontextusa; az info a felhasználási célt vagy protokollt azonosítja. A salt nem feltétlenül titkos, az info pedig nem kulcs.
+.TP
+Konstans idejű összehasonlítás
+A hitelesítő összehasonlításakor a végrehajtási idő nem szivárogtathatja ki a kulcs vagy a hitelesítő részleteit. A nyers, korai kilépéses egyenlőség nem megfelelő megoldás.
+.SH
+A hash tulajdonságai
+.PP
+A hash függvény bemenete bájtsorozat lehet, a kimenete pedig fix hosszúságú bitek sorozata. A SHA-256 kimenete 256 bit, vagyis 32 bájt; hexadecimális alakban 64 karakter. A hosszúság önmagában nem biztonsági garancia: a szerkezet, a paraméterek és a felhasználás is számít.
+.PP
+A preimage-rezisztencia azt kérdezi, hogy egy adott ujjlenyomatból nehéz-e visszafejteni a bemenetet. A második preimage azt, hogy egy adott bemenethez nehéz-e másik ugyanazt az ujjlenyomatot adni. A kolíziórezisztencia azt, hogy nehéz-e bármely két bemenetet ugyanazhoz az ujjlenyomatához párosítani. A három cél nem azonos nehézségű.
+.TP
+Preimage
+Egy adott H értékhez bemenet keresése.
+.TP
+Második preimage
+Egy adott M bemenethez M-től különböző M' keresése ugyanazzal a H értékkel.
+.TP
+Kolízió
+Bármely két különböző bemenet ugyanazzal a H értékkel.
+.PP
+A SHA-2 család Merkle–Damgård szerkezetű; a hosszúság kódolása és a blokkok láncolása fontos részletek. A SHA-3 a sponge szerkezetet használja, ezért nem ugyanazzal a szerkezettel épül fel. A BLAKE2 szintén más tervezési alapokkal rendelkezik, és kulcsos módja nem azonos automatikusan a HMAC-kel. A megfelelő algoritmust a feladat és a specifikáció alapján kell választani.
+.PP
+A SHA-256 hosszúság-kiterjesztéses támadása egy konkrét veszély a nyers hash konstrukcióknál. Ezért nem szabad automatikusan H(key || message) szerkezetet használni hitelesítésre. A HMAC a kulcs és az üzenet elkülönítésével és a dupla hash-szerkezettel kezeli ezt a problémát. A részletek nem azt jelentik, hogy házi MAC-ot kell írni; csak azt, hogy a nyers hash nem hitelesítő.
 .SH
 Munkált példa
 .PP
@@ -28,37 +61,233 @@ A SHA-256 az „abc” bemenetre a következő ujjlenyomatot adja:
 .nf
 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 .fi
-Ezt független ismert vektorként használjuk. A HMAC ugyanazt a hash-et használhatja kulcsos módon, de a kulcs és a bemenet szerepe más. Az HKDF két lépésben működik: extract a kulcsanyagot összenyomja, expand pedig a kívánt kulcsokat származtatja.
+Az üres bemenet ujjlenyomata:
+.nf
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+.fi
+Ezek ismert tesztvektorok. A cél az, hogy a bemenet pontosan meg legyen adva: az „abc” három bájt, az üres bemenet pedig nulla bájt. A hexadecimális írás csak a bitek reprezentációja; nem titkosít.
+.PP
+A következő HMAC-SHA-256 tesztvektor kulcsa húsz darab 0x0b bájt, az üzenet pedig a „Hi There” szöveg. Az ismert eredmény:
+.nf
+b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7
+.fi
+A kulcs nem a nyilvános üzenet része. A HMAC a kulcsot és az üzenetet a specifikáció szerint kombinálja; a nyers SHA-256 az üzenet ujjlenyomatát adná, de nem ezt a kulcsos hitelesítőt.
+.PP
+Az HKDF extract-and-expand példájához egy ismert tesztvektort használunk. A bemeneti kulcsanyag huszonkét 0x0b bájt, a salt a 00-tól 0c-ig terjedő sorozat, az info pedig a f0-tól ff-ig terjedő sorozat. A kívánt kimenet 42 bájt. A köztes kulcs:
+.nf
+077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5
+.fi
+A kibővített kulcsanyag:
+.nf
+3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865
+.fi
+A példa nem azt mutatja meg, hogyan kell házi HMAC-et vagy HKDF-et írni. Azt mutatja, hogy a specifikáció lépései ellenőrizhetőek: extract egy köztes kulcsot ad, expand pedig az info és a blokkindex alapján a kimenetet építi fel.
 .TS
-tab(@);
-allbox;
-l l
+tab(@), allbox;
 l l.
-Fogalom@Jelleg
-hash@nyers ujjlenyomat
-HMAC@kulcsos hitelesítés
-HKDF@kulcsszármaztatás
+Művelet@Cél
+SHA-256@Nyers ujjlenyomat
+HMAC-SHA-256@Kulcsos üzenethitelesítés
+HKDF-SHA-256@Extract-and-expand kulcsszármaztatás
 .TE
 .PP
-Fájlintegritáshoz a hash jó; jelszótároláshoz gyors hash nem jó, mert a támadó sok találgatást végezhet el gyorsan. Erre a KDF-ek kellenek.
+Fájlintegritáshoz a hash jó lehet, ha a forrás hiteles; jelszótároláshoz gyors hash nem jó, mert a támadó sok találgatást végezhet el gyorsan. Erre a KDF-ek kellenek. A HKDF nem jelszó-KDF, még ha HMAC-et használ is; a két feladat nem felcserélhető. :3 cooked hiba ezt összekeverni.
+.SH
+A HMAC szerkezete
+.PP
+A HMAC nem egyszerűen a kulcs és az üzenet összefűzése egy hash alatt. A SHA-256 blokkmérete 64 bájt, kimenete pedig 32 bájt. Ha a kulcs hosszabb a blokkméretnél, előbb hash-eljük, majd a kapott rövidebb kulcsot null bájtokkal a blokkméretre töltjük fel; ha rövidebb, közvetlenül nullázzuk fel. Ezután a kulcsot két állandó mintázattal kombináljuk: a belső öv 0x36, a külső öv 0x5c ismétlődése.
+.PP
+A szerkezet képletben így írható: inner = H((K xor ipad) || M), majd outer = H((K xor opad) || inner). A két hash különböző kulcsos bemenetet kap, ezért a nyers hosszúság-kiterjesztéses konstrukciók problémája nem marad meg automatikusan. A pontos lépéseket a specifikáció adja meg; a fejezet nem házi HMAC implementációt mutat be.
+.PP
+A hitelesítés ellenőrzésekor a fogadó ugyanazt a szerkezetet számolja újra a kapott kulccsal és üzenettel. A kapott és a számolt hitelesítőt konstans idejű összehasonlítással kell összevetni. A korai kilépéses egyenlőség időzítési információt szivárogtathat. A hiba esetén a feldolgozásnak meg kell állnia, és a napló nem tartalmazhatja a kulcsot vagy a teljes hitelesítőt.
+.TS
+tab(@), allbox;
+l l l.
+Lépés@Bemenet@Eredmény
+Kulcs előkészítése@Kulcs és blokkméret@Blokkméretű kulcs
+Belső hash@(K xor ipad) || üzenet@Belső ujjlenyomat
+Külső hash@(K xor opad) || belső ujjlenyomat@HMAC hitelesítő
+Ellenőrzés@Kapott és számolt hitelesítő@Konstans idejű összehasonlítás
+.TE
+.PP
+A HMAC kulcsos művelet, de nem titkosítja az üzenetet. Ha a cél a bizalmasság is, külön titkosítási vagy AEAD réteg kell. A HMAC csak azt hitelesíti, hogy a megfelelő kulcs birtokosa állította elő a hitelesítőt. A kulcs kiszivárgása vagy a rossz kulcskezelés ezt a garanciát megszünteti. :3 cooked hiba a HMAC-et általános titkosításnak tekinteni.
+.SH
+Az HKDF lépései
+.PP
+Az HKDF két lépésből áll. Az extract lépésben a salt HMAC kulcsként működik, a bemeneti kulcsanyag pedig az üzenet: PRK = HMAC-Hash(salt, IKM). Ha a salt hiányzik, a specifikáció szerint a hash hosszának megfelelő nulla sorozatot használjuk. A PRK egy köztes kulcsanyag, nem feltétlenül végső kulcs.
+.PP
+Az expand lépésben T(0) az üres sorozat, és T(i) = HMAC-Hash(PRK, T(i-1) || info || i). A blokkokat egymás után fűzzük, majd az első L bájtját adjuk ki. A SHA-256 esetén egy blokk 32 bájt, ezért a 42 bájtós példa két blokkot igényel. Az info a protokollt vagy célt köti a származtatáshoz.
+.PP
+Az extract lépés a bemeneti kulcsanyagot egy fix méretű PRK-ba sűríti. Az expand lépés nem új véletlenséget teremt; a PRK és az info alapján determinisztikusan építi fel a kimenetet. Ezért a bemeneti kulcsanyag minősége meghatározó. Ha az IKM gyenge seed, a HKDF szép kimenete sem javítja meg a forrást.
+.TS
+tab(@), allbox;
+l l l.
+Lépés@Szerep@Példa
+Extract@IKM és salt összevonása PRK-ba@32 bájt köztes kulcs
+Expand block 1@T(0), info és index 1@Az OKM első 32 bájtja
+Expand block 2@T(1), info és index 2@Az OKM további 10 bájtja
+Csonkolás@42 bájt kimenet@A két blokk első 42 bájtja
+.TE
+.PP
+A salt nem feltétlenül titkos, de a kontextust különbözteti meg. Az info a felhasználási célt azonosítja, ezért különböző célokhoz külön info értéket kell használni. A kulcsszétválasztás így csökkenti a protokollhibák keresztprotokoll-hatását. A HKDF nem véletlengenerátor, nem titkosítás és nem jelszótárolási eljárás.
+.PP
+A tesztvektorban a PRK 32 bájt, az OKM pedig 42 bájt. A két érték együtt ellenőrzi az extract és expand lépéseket, de nem bizonyítja egy konkrét library helyes használatát. A valódi rendszerben a specifikációt, a kulcsforrást és a kulcséletciklust is felül kell vizsgálni. A laborban ezeket csak leírjuk; nem futtatunk HMAC-et vagy HKDF-et.
+.SH
+A hash családok és a választás
+.PP
+A hash családok nem csereszabatosak csak azért, mert mindegyik fix méretű kimenetet ad. A SHA-2 család Merkle–Damgård szerkezetű, a SHA-3 sponge alapú, a BLAKE2 pedig más tervezési alapokkal rendelkezik. A választásnál a specifikáció, a feladat, a modulhitelesítés és a meglévő ökoszisztéma is számít.
+.TS
+tab(@), allbox;
+l l l l.
+Algoritmus@Szerkezet@Kimenet@Használati határ
+SHA-256@SHA-2 Merkle–Damgård@32 bájt@Általános hash és HMAC alap
+SHA-512@SHA-2 Merkle–Damgård@64 bájt@Nagyobb kimenet és más paraméterek
+SHA3-256@SHA-3 sponge@32 bájt@SHA-3 család és kapcsolódó specifikációk
+BLAKE2b@BLAKE2 tervezés@Változó hossz@Nem automatikusan FIPS vagy HMAC ekvivalens
+MD5 és SHA-1@Történeti szerkezet@Elavult@Csak migráció vagy kompatibilitás
+.TE
+.PP
+A SHA-256 blokkmérete 64 bájt, a SHA-512 blokkmérete 128 bájt. A SHA-3 más belső szerkezettel működik, ezért a HMAC vagy más konstrukció paramétereit nem szabad egyik családból a másikba átvinni. A BLAKE2 kulcsos módja sem azt jelenti, hogy minden helyzetben ugyanazt a garanciát adja, mint a HMAC vagy az AEAD.
+.PP
+A választási lista először a célt írja le. Integritáshoz kulcs nélküli hash vagy hitelesített forrás kell; üzenethitelesítéshez HMAC vagy AEAD; kulcsszármaztatáshoz HKDF; jelszótároláshoz adaptív KDF. Ha egy sor nem illeszkedik, a választott algoritmus nem megfelelő, még ha népszerű is.
+.PP
+A FIPS-szabványok segítenek az algoritmus azonosításában. A FIPS 180-4 upd1 a SHA-2, a FIPS 202 a SHA-3, a FIPS 198-1 a HMAC specifikációját tárgyalja. A BLAKE2 nem automatikusan része egy adott validált modulnak. A modulhitelesítést és az algoritmus megfelelését külön kell értékelni, és a konkrét kiadás státuszát is ellenőrizni kell.
+.SH
+A tesztvektorok és a review
+.PP
+A tesztvektorokat négy lépésben kell használni. Először rögzítjük a bemenetet bájtsorozatként, beleértve a hosszát és a kódolást. Másodszor az algoritmust és a paramétereket: hash család, kulcs, salt, info vagy blokkszám. Harmadszor a várt eredményt fix hexadecimális sorozatként. Negyedszer a negatív esetet is megadjuk: módosított üzenet, rossz kulcs vagy rossz info.
+.PP
+A SHA-256 „abc” és üres bemeneti vektorai a nyers hash lépéseit ellenőrzik. A HMAC „Hi There” vektora a kulcsos szerkezetet ellenőrzi. Az HKDF vektora az extract és expand lépéseket együtt mutatja. Ezek nem bizonyítják, hogy egy library telepítve van, hogy a kulcs biztonságos, vagy hogy a protokoll hitelesített.
+.TS
+tab(@), allbox;
+l l l.
+Ellenőrzés@Mit mutat meg@Mit nem mutat meg
+Ismert hash vektor@A hash bemenet és kimenet kapcsolata@A kulcskezelést
+HMAC vektor@A kulcsos hitelesítő szerkezet@A végpont biztonságát
+HKDF vektor@A származtatás lépései@A bemeneti kulcs minőségét
+Negatív teszt@A módosítás vagy rossz kulcs észlelése@A teljes protokoll helyességét
+.TE
+.PP
+A review során külön kell nézni a kulcs előkészítését, a hitelesítő összehasonlítását és a hibaállapotot. A HMAC hitelesítőjét nem szabad közvetlen, korai kilépéses egyenlőséggel ellenőrizni. A HKDF-nél az info és a salt szerepét külön kell dokumentálni. A naplók nem tartalmazhatják a kulcsanyagot, a PRK-t vagy a teljes OKM-et.
+.PP
+A library forráskódja forrásanyagként olvasható, de nem futtatandó és nem telepítendő. A laborban nincs szükség SHA-, HMAC- vagy HKDF-könyvtárra; a példák ismert értékeket és leíró lépéseket használnak. A valódi rendszerben bevált eszköz, jó kulcskezelés és független review kell. :3 btw, a tesztvektor zöld eredménye még nem biztonsági tanúsítvány.
+.SH
+A HMAC és a nyers hash összehasonlítása
+.PP
+A nyers hash kulcs nélküli művelet. Ha valaki csak H(key || message) szerkezetet használ, a kulcs és az üzenet határai nem kapnak megfelelő védelmet, és a Merkle–Damgård szerkezetű hash-eknél hosszúság-kiterjesztéses problémák merülhetnek fel. A HMAC két különböző kulcsos hash réteget használ, ezért nem ezt a naiv konstrukciót követi.
+.TS
+tab(@), allbox;
+l l l.
+Művelet@Cél@Hiányosság vagy korlát
+H(message)@Nyers ujjlenyomat@Nem hitelesít kulccsal
+H(key || message)@Naiv kulcsos hash@Nem azonos a HMAC-mel, és konstrukciós kockázata van
+HMAC-Hash(key,message)@Kulcsos üzenethitelesítés@A kulcs és a hitelesítő kezelése szükséges
+AEAD(key,nonce,message,aad)@Titkosítás és hitelesítés együtt@A nonce és a kapcsolódó adat kezelése kritikus
+.TE
+.PP
+A HMAC hitelesítője nem titkosítja az üzenetet. Ha Eve látja az üzenetet és a hitelesítőt, a bizalmassághoz még mindig külön védelem kell. Az AEAD ezzel szemben a titkosítást és a hitelesítést egy műveletben kezeli, de a nonce újrafelhasználása és a rossz kapcsolódó adat kompromittálhatja. A két eszköz nem helyettesíti egymást automatikusan.
+.PP
+A HMAC kulcsának életciklusa külön dokumentálandó. A kulcsot csak a hitelesítéshez szabad használni, nem szabad más protokollokban újra felhasználni. A rotáció új kulcsot állít elő, a visszavonás pedig érvényteleníti a régit. A régi kulcs még lehet szükséges az átmeneti ellenőrzéshez, ezért a korlátozott elfogadási időt és a naplózást is meg kell határozni.
+.SH
+A kulcsszármaztatás és a protokoll kontextusa
+.PP
+A HKDF egyik fő célja a kulcsszétválasztás. Egy közös munkamenet titkából külön kulcsokat származtathatunk titkosításhoz és hitelesítéshez. Az info mező ezt a célt köti a származtatáshoz: például egy tesztcímke a titkosítási kulcshoz és egy másik a hitelesítési kulcshoz vezethet különböző OKM-hez. A példa nem igényel valódi kulcsot vagy számítást.
+.PP
+A salt a munkamenet vagy protokoll kontextusát különböztetheti meg. Ha ugyanazt az IKM-et több protokollban használjuk, külön salt vagy info értékek csökkenthetik a keresztprotokoll hatást. A salt nem titkos kulcs, és az info nem helyettesíti a hitelesítést. A kulcsok generálása, tárolása és rotációja továbbra is külön feladat.
+.TS
+tab(@), allbox;
+l l l.
+Származtatási cél@Info szerepe@Mit kell ellenőrizni
+Titkosítási kulcs@A munkamenet és a titkosítási cél@Külön OKM és nonce-kezelés
+Hitelesítési kulcs@A munkamenet és a hitelesítési cél@Külön OKM és konstans idejű összehasonlítás
+Naplóhitelesítés@A napló és a protokoll azonosítója@A napló integritása és titokszivárgás tiltása
+.TE
+.PP
+A PRK és az OKM élettartama is a modell része. A PRK köztes érték, az OKM pedig a ténylegesen használt kulcsanyag lehet. Mindkettőt védeni kell, és a naplóba kerülésük cooked állapot. A kulcsrotáció nem törli automatikusan a korábbi OKM másolatait; a tárolt kulcsok visszavonását és törlését külön eljárással kell kezelni.
+.PP
+A HKDF nem ad automatikusan frissességet egy protokoll számára. Ha egy régi OKM-et újra használnak, a származtatás determinisztikus marad. A munkamenet-azonosító, a számláló és a protokoll-állapot külön kell megakadályoznia a visszajátszást. A HKDF csak a kulcsanyag előállítását írja le.
+.SH
+A megvalósítási és FIPS ellenőrző lista
+.PP
+A megvalósítási review előtt rögzítsük a bemeneteket és a kimeneteket. A hash esetén a bájtsorozat és a hossz, a HMAC esetén a kulcs és az üzenet, az HKDF esetén az IKM, a salt, az info és a kívánt hossz szerepeljen. A fix méretek és a blokkindexek nem maradhatnak implicit feltételezések.
+.TS
+tab(@), allbox;
+l l.
+Ellenőrzési pont@Elvárt eredmény
+Bemenet hossza@Pontos bájt- és blokkhossz
+Kulcs előkészítése@A specifikációnak megfelelő padding és hash
+Hitelesítő összehasonlítása@Konstans idő és egységes hiba
+HKDF kontextus@Egyedi salt és info a célhoz
+Napló tiltása@Nincs kulcs, PRK vagy OKM a naplóban
+FIPS kontextus@A modul és az algoritmus külön azonosítva
+.TE
+.PP
+A FIPS 140-3 modulhitelesítése nem azt jelenti, hogy egy alkalmazás minden HMAC vagy HKDF hívása helyes. A FIPS 198-1 a HMAC specifikációját adja, a FIPS 180-4 upd1 és a FIPS 202 pedig a hash családokat. A konkrét kiadás és átmeneti státusz ellenőrzése szükséges. A library forráskódja forrásanyagként olvasható, de nem futtatandó.
+.PP
+A review végén a negatív teszteknek is meg kell jelenniük: rossz kulcs, módosított üzenet, rossz info és ismétlődő származtatás. Ha ezek közül bármelyik csendesen elfogadódik, a megvalósítás nem felel meg a modellnek. :3 Cooked hiba a tesztvektorokat a teljes rendszer bizonyítékának tekinteni.
 .SH
 Biztonsági határok
 .PP
-A MD5 és a SHA-1 csak történeti vagy migrációs példa; új rendszerben nem ajánlott. A SHA-2 és SHA-3 család különböző szerkezetei eltérő tulajdonságokkal rendelkeznek, ezért a megfelelő algoritmust és módot kell választani.
+A MD5 és a SHA-1 csak történeti vagy migrációs példa; új rendszerben nem ajánlott. A SHA-2 és SHA-3 család különböző szerkezetei eltérő tulajdonságokkal rendelkeznek, ezért a megfelelő algoritmust és módot kell választani. A BLAKE2 kulcsos módja nem helyettesíti automatikusan a HMAC-et vagy az AEAD-et.
 .PP
-:3 Cooked példa: a hash és a MAC felcserélése olyan, mintha egy lakatot nyitott ajtóra tennénk.
+A HMAC hitelesítőjét konstans idejű összehasonlítással kell ellenőrizni, és a hibaállapotot egységesen kell kezelni. A csonkított hitelesítő hosszát a specifikáció és a kockázat alapján kell meghatározni; a rövidítés nem teszi a gyenge konstrukciót biztonságossá. A kulcsot nem szabad naplóba vagy kódba tenni.
+.PP
+A HKDF bemeneti kulcsanyag minősége kritikus. Ha a bemenet gyenge seed vagy ismert érték, a származtatás szép kimenete sem ad biztonságos kulcsot. A salt és az info külön kezelendők: az egyik kontextus, a másik cél. A HKDF nem nonce-generátor, nem titkosítás és nem jelszótárolási eljárás.
+.PP
+A FIPS 180-4 upd1 a SHA-2, a FIPS 202 a SHA-3, a FIPS 198-1 pedig a HMAC specifikációját tárgyalja. A FIPS 140-3 a modulhitelesítés keretrendszere, nem azt igazolja, hogy egy alkalmazás helyesen használja ezeket. A konkrét kiadások és átmeneti státuszok ellenőrzése a használat előtt szükséges. :3 btw, a pecsét nem helyettesíti a helyes konstrukciót.
 .SH
 Gyakorlatok
 .TP
 1
-Mi a SHA-256 üres bemenetre adott ujjlenyomata? Megoldás: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855.
+Mi a SHA-256 üres bemenetre adott ujjlenyomata, és miért nem elegendő ez egy jelszó tárolására? Megoldás: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855. A nyers SHA-256 gyors, ezért a brute-force találgatások olcsók lehetnek; a jelszótároláshoz adaptív, sózott KDF kell.
 .TP
 2
-Miért nem elegendő a nyers SHA-256 egy jelszó tárolására? Megoldás: mert gyors, ezért a brutal force találgatások olcsók.
-.TP
-3
- Mire jó az HKDF? Megoldás: kulcsanyag extract-and-expand származtatására, nem jelszó tárolására.
+Mi a különbség a HMAC és az HKDF között, és miért nem helyettesítheti a nyers SHA-256 a HMAC-et? Megoldás: a HMAC kulcsos üzenethitelesítést ad, az HKDF pedig extract-and-expand kulcsszármaztatást. A nyers SHA-256 kulcs nélküli ujjlenyomatot készít, ezért nem adja a HMAC kulcsos szerkezetét és hitelesítési garanciáit.
+.SH
+A kulcskezelés és a negatív tesztek
+.PP
+A hash, a HMAC és az HKDF biztonsága a kulcskezeléstől nem független. A generálásnál hiteles véletlen forrás kell; a tárolásnál korlátozott hozzáférés és titkosítás; a használatnál cél szerinti elkülönítés; a rotációnál új kulcs; a visszavonásnál érvénytelenítés; a törlésnél pedig a másolatok kezelése is dokumentált legyen.
+.TS
+tab(@), allbox;
+l l l.
+Életciklus@Elvárt kontroll@Tipikus hiba
+Generálás@Hiteles véletlen forrás@Ismert vagy gyenge seed
+Tárolás@Korlátozott hozzáférés@Kódba vagy naplóba kerülés
+Használat@Cél szerinti kulcsszétválasztás@Ugyanaz a kulcs több protokollban
+Rotáció@Új kulcs és átmeneti állapot@A régi kulcs korlátlan használata
+Visszavonás@Érvénytelenítés és észlelés@A régi kulcs továbbra is elfogadott
+Törlés@A másolatok kezelése@A kulcsanyag megmarad a tárolóban
+.TE
+.PP
+A negatív tesztek sorrendje a következő lehet. Először egy érvényes hash vagy HMAC példát hozunk létre. Utána egy bájtot módosítunk az üzenetben, és a hitelesítésnek el kell utasítania. Ezután rossz kulccsal vagy rossz info értékkel próbálkozunk; a HKDF-nek különböző OKM-et kell adnia, a HMAC-nek pedig érvénytelen hitelesítőt. Végül megpróbáljuk újra elfogadtatni egy régi kulcsot vagy üzenetet.
+.PP
+A tesztek nem futtatnak kriptográfiai könyvtárat ebben a fejezetben; csak leírják a várt eredményeket. A valódi laborban a tesztnek a valódi feldolgozási útvonalat kell elérnie, különben a zöld eredmény nem bizonyíték. A naplók nem tartalmazhatják a kulcsot, a PRK-t vagy az OKM-et. A FIPS 140-3 és a kapcsolódó algoritmus-szabványok a modul és az algoritmus kontextusát adják, de ezt a review-t nem helyettesítik.
+.PP
+A fejezet lezárásaként a hash, a HMAC és az HKDF szerepe külön marad. A hash ujjlenyomatot ad, a HMAC kulcsos hitelesítést, az HKDF pedig extract-and-expand kulcsszármaztatást. A kulcsszétválasztás, a konstans idejű összehasonlítás és a kulcséletciklus mind a biztonsági határok részei. :3 btw, a gyors hash nem jelszótároló eszköz.
+.SH
+A hash, a MAC és az AEAD kapcsolata
+.PP
+A három eszköz nem azonos feladatot old meg. A hash kulcs nélküli ujjlenyomatot ad, a MAC kulccsal hitelesít, az AEAD pedig titkosítást és hitelesítést kapcsolódó adatokkal együtt végez. A választásnál a bizalmasság, a sértetlenség és a kulcskezelés együtt számít. A HMAC nem helyettesíti az AEAD-et, ha a tartalom titkossága is kell.
+.PP
+A kapcsolódó adat olyan nyílt információ, amelyet a hitelesítésnek is fednie kell, például a protokoll verziója vagy a munkamenet azonosítója. Ha ezt nem adjuk át, egy támadó a kontextust módosíthatja anélkül, hogy a hitelesítés észrevenné. A nonce és a kapcsolódó adat kezelése ezért a protokoll része, nem csak az API részlete.
+.PP
+A FIPS-szabványok és a modulhitelesítés a választást segíthetik, de nem adnak automatikusan helyes konstrukciót. A konkrét modul, az algoritmus, a kulcsok és a protokoll külön review-t igényel. A laborban nincs szükség kriptográfiai könyvtárra; a példák csak leíró jellegűek. :3 Cooked hiba a három eszközt felcserélni.
+.SH
+A hibaállapotok és a naplók
+.PP
+A hitelesítési hiba esetén a felhasználónak egységes állapotot kell kapnia, a naplónak pedig egységes állapotot kell rögzítenie. Ha a hiba üzenete eltér attól függően, hogy a kulcs, az üzenet vagy a hitelesítő rossz, a különbség információt adhat a támadónak. A feldolgozásnak fail closed módon meg kell állnia, de a napló nem tartalmazhatja a kulcsanyagot vagy a teljes hitelesítőt.
+.TS
+tab(@), allbox;
+l l l.
+Hiba@Várt eredmény@Naplóban tiltott tartalom
+Rossz kulcs@Érvénytelen hitelesítő@Csak az esemény azonosítója
+Módosított üzenet@Érvénytelen hitelesítő@A bájtsorozat csonkolt azonosítója
+Rossz HKDF info@Különböző OKM@A kontextus azonosítója, nem a kulcs
+Ismétlődő származtatás@Determinisztikus eredmény@A munkamenet azonosítója
+.TE
+.PP
+A naplózás célja az észlelés és a review, nem a titok megosztása. A hitelesítési eseményeket időbélyeggel, protokoll azonosítóval és egységes hibakóddal lehet rögzíteni. A tesztvektorok ellenőrzése közben is tilos a valódi kulcs használata. A FIPS-szabványok a modul és az algoritmus kontextusát adják, de a naplózási szabályokat a rendszer modelljében kell rögzíteni.
 .SH
 Összefoglaló
 .PP
-A hash ujjlenyomat, a HMAC hitelesítés, az HKDF pedig kulcsszármaztatás. A három fogalom nem felcserélhető. :3
+A hash ujjlenyomat, a HMAC hitelesítés, az HKDF pedig kulcsszármaztatás. A három fogalom nem felcserélhető. A tesztvektorok a specifikációt ellenőrzik, de a kulcskezelés, a paraméterek és a megvalósítás külön biztonsági felelősség. :3
