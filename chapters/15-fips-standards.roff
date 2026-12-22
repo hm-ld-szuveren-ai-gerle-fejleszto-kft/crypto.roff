@@ -60,6 +60,133 @@ Történeti entity-authentication szabvány; 2015-ben visszavont.
 .PP
 Egy termék megfelelésének ellenőrzése: azonosítsd a modult, az algoritmust, a tanúsítványt és a környezeti korlátokat. A „FIPS-compliant” felirat önmagában cooked állítás.
 .SH
+A FIPS 140-3 modulszabvány részletei
+.PP
+A FIPS 140-3 a kriptográfiai modul biztonsági követelményeit írja le, nem egy adott alkalmazás teljes biztonságát. A modul lehet hardver, szoftver vagy firmware; a határait explicit módon kell megrajzolni. A modulon kívül eső kulcstár, operációs rendszer, hálózati réteg és felhasználói felület külön kockázatot jelenthet. :3 A modul neve önmagában nem bizonyíték.
+.PP
+A négy biztonsági szint növekvő követelményeket jelent a fizikai védelem, a szerepkörök, a szolgáltatói interfész, a kulcskezelés és a környezeti kontroll szintjén. A magasabb szint nem azt jelenti, hogy a protokoll automatikusan biztonságos; azt jelenti, hogy a modulra vonatkozó követelmények szigorúbbak. A szint kiválasztásakor a fenyegetési modellt és az üzleti elfogadást is dokumentálni kell.
+.PP
+A jóváhagyott algoritmusok listája nem helyettesíti a modulhitelesítést. Egy algoritmus lehet szabványos, de a modul nem validált, vagy a modul validált, de a konkrét konfiguráció nem felel meg a tanúsítványnak. A CMVP-listában a modul név, verzió, hardver/szoftver környezet és tanúsítvány azonosítója együtt értelmezhető. A listázatlan állítás cooked.
+.PP
+A modulhitelesítés munkafolyamata általában a következő lépésekből áll: a modul és a határok dokumentálása, a biztonsági követelmények kijelölése, a tesztelési terv, a független vizsgálat, a hibák javítása, a tanúsítvány kiadása, majd a karbantartás és újravizsgálat. A folyamat nem egyetlen szoftverfrissítés; a változások hatását újra kell értékelni.
+.PP
+A operatív és nem operatív üzemmódok különböztetése is fontos. Ha egy rendszer csak bizonyos üzemmódban használ jóváhagyott algoritmust, ezt a korlátozást a dokumentációban láthatóvá kell tenni. A hátsó ajtó, a nem hitelesített fallback vagy a debug üzemmód nem teszi a modult biztonságossá. A fail closed viselkedés itt is alapvető.
+.SH
+Algoritmus-szabványok részletei
+.PP
+A FIPS 197 az AES blokk-titkosítási algoritmust írja le. A kulcsméret lehet 128, 192 vagy 256 bit; a blokkméret 128 bit. Az AES önmagában nem ad hitelesítést: a CBC és más láncolási módok padding- és Integrity kérdéseket vetnek fel. A GCM AEAD módot ad, de a nonce és a kulcs kezelése kritikus. A helyes használathoz a működési módot és a kapcsolódó adatot is meg kell adni.
+.PP
+A FIPS 180-4 upd1 a SHA-2 családot, a FIPS 202 a SHA-3-at és a kapcsolódó XOF-eket tárgyalja. A hash nem titkosít és nem hitelesít önmagában. A jelszó tárolásához a gyors hash nem elegendő, mert a támadó nagy sebességgel tud találgatni. A HMAC kulcsos hitelesítő, az HKDF pedig kulcsszármaztatás; mindkettő más feladatot old meg, mint a nyers hash.
+.PP
+A FIPS 198-1 a HMAC specifikációját adja. A HMAC nem ugyanaz, mint a kulcs és az üzenet egyszerű összefűzése egy hash alatt. A kulcs előkészítése, a belső és külső hash réteg, valamint a konstans idejű összehasonlítás mind a helyes használat része. A lekérdezett forrásoldal visszavonási tervezést is jelez; ezért a kiadás státuszát a használat előtt újra kell ellenőrizni.
+.PP
+A FIPS 186-5 a digitális aláírási szabványokat tárgyalja. Az RSA és az Ed25519 nem ugyanaz a konstrukció: az RSA padding és a kulcsparaméterek külön kérdések, az EdDSA pedig más szerkezetet használ. A PSS és az OAEP nem csereszabatos: az egyik aláíráshoz, a másik titkosításhoz kell. A nyers RSA művelet önmagában nem biztonságos alkalmazási mód.
+.PP
+A FIPS 203, 204 és 205 a posztkvantum-kriptográfia szabványai. Az ML-KEM kulcsbeágyazást, az ML-DSA digitális aláírást, a SLH-DSA pedig hash-alapú aláírást ír le. A szabvány megjelenése nem jelenti azt, hogy minden könyvtár, protokoll vagy hardver azonnal támogatja őket. A migrációhoz kapacitás, kulcsméret, aláírásméret, teljesítmény és visszaállítási terv külön elemzés kell.
+.SH
+Történeti és átmeneti kiadások
+.PP
+A FIPS 140-2 történeti vagy átmeneti példa. A CMVP oldalán szereplő átmeneti szabályok miatt a régi dokumentumokat nem szabad automatikusan aktuális ajánlásként használni. A migrációnál meg kell nézni, hogy a meglévő tanúsítvány meddig érvényes, és milyen új követelmények váltják fel.
+.PP
+A FIPS 186-4 2024-ben visszavont; a helyébe a FIPS 186-5 lépett. A régi paraméterek és aláírási példák csak történeti kontextusban használhatók. A FIPS 196 entity-authentication szabvány 2015-ben visszavont; a modern hitelesítési modellek nem ezen az egyetlen dokumentumon alapulnak.
+.PP
+A 2012-es FIPS 180-4 kiadás visszavont és az upd1 helyettesítette. A TLS 1.3 korábbi RFC 8446 leírása is történeti; az RFC 9846 az aktuális specifikáció. A régi és új dokumentumok keverése hibás paraméterválasztáshoz vezethet. A könyv ezért a lekérdezés dátumát és a státuszt is rögzíti.
+.SH
+CMVP ellenőrzési munkafolyamat
+.PP
+Egy termék megfelelésének dokumentálásához készíts moduljegyzéket. A jegyzékben szerepeljen a modul neve és verziója, a hardver vagy szoftver környezet, a tanúsítvány azonosítója, a jóváhagyott algoritmusok, a üzemmódok és a korlátok. Ha ezek egyike hiányzik, az állítás nem teljes.
+.PP
+Ezután kösd össze az algoritmusokat a feladatokkal: titkosítás, hitelesítés, kulcsszármaztatás, jelszóvédelem és aláírás külön sorban szerepeljen. A pozitív tesztek mellett negatív teszteket is tervezz: rossz kulcs, módosított üzenet, csonkított adat és visszajátszás. A teszt eredményét a modulhitelesítéstől függetlenül dokumentáld.
+.PP
+A review végén nevezd meg a maradék kockázatot. A modulhitelesítés nem fedi le a végponti kompromittálást, a rossz kulcskezelést vagy a protokollhibát. A döntéshozó csak ezek ismeretében fogadhatja el a kockázatot. :3 btw, a pecsét nem helyettesíti a felelősséget.
+.SH
+Posztkvantum-migrációs ellenőrző lista
+.PP
+Először azonosítsd a kulcscserét és az aláírást külön. A ML-KEM kulcscseréhez, az ML-DSA és SLH-DSA aláíráshoz kell. Ne keverd össze a kulcsméretet az aláírásmérettel; a protokoll üzenetmérete és a tárolási igény is más lehet.
+.PP
+Másodszor ellenőrizd a library támogatottságát a vendored forrásban vagy a hivatalos dokumentációban. A szabvány neve nem bizonyítja a megvalósítást. Ha a támogatás hiányzik, ne írj házi primitívet; készíts migrációs tervet vagy kérj külön engedélyt a library használatához.
+.PP
+Harmadszor tervezz hibrid átmenetet, ahol az ökoszisztéma megköveteli. A hibrid módot hitelesíteni és verziózni kell, különben downgrade lehetőség marad. A visszaállítási és kulcsrotációs eljárásokat is dokumentálni kell. A posztkvantum csak egy újabb réteg a biztonsági modellben, nem varázslat. :3 cooked hiba a szabványt a telepítés helyettesítőjeként kezelni.
+.SH
+Gyakorlati megfelelési ellenőrzőlista
+.PP
+Egy korszerű review legalább ezeket a kérdéseket tegye fel: modul azonosítva? Tanúsítvány ellenőrizve? Algoritmus és üzemmód megnevezve? Kulcsméret és paraméterek dokumentálva? Véletlen forrás hitelesítve? Negatív tesztek megvannak? Maradék kockázat nevesítve? Ha egyik sem szerepel, a megfelelés csak marketing.
+.PP
+A lista nem helyettesíti a jogi vagy szabályozói tanácsadást. A konkrét iparági követelményeket külön kell értékelni. A könyv célja az, hogy az olvasó tudja, hol kell forrást, státuszt és bizonyítékot keresni, nem az, hogy minden terméket önállóan hitelesítsen.
+.SH
+Egy fiktív termék megfelelési vizsgálata
+.PP
+Képzeljük el, hogy egy helyi fájleszköz AES-GCM-mel titkosít, SHA-256 hash-t használ az integritáshoz, és jelszótároláshoz Argon2id-t tervez. A termék leírása azt állítja, hogy FIPS-kompatibilis. Az első kérdés nem az, hogy melyik algoritmust választották, hanem az, hogy melyik modulban futnak és milyen tanúsítvánnyal rendelkeznek.
+.PP
+A moduljegyzékben rögzíteni kell a library nevét és verzióját, a futási környezetet, a modul határait és a tanúsítványt. Ha a library csak forrásként szerepel a vendored snapshot-ben, akkor nincs automatikus modulhitelesítés. A forráskód olvasása segít megérteni a működést, de nem helyettesíti a CMVP-listát.
+.PP
+A második lépés az algoritmusok és üzemmódok azonosítása. Az AES-GCM AEAD módot ad, de a nonce kezelése továbbra is kritikus. A SHA-256 nyers hash, nem jelszó-KDF. Az Argon2id jelszóvédelemhez lehet használni, de a paramétereket és a só kezelését külön dokumentálni kell. A három feladat nem keverhető össze.
+.PP
+A harmadik lépés a negatív tesztek tervezése. A módosított ciphertext, a rossz kulcs, a csonkított fájl és a visszajátszott üzenet mindegyik elutasítást kell kapjon. A pozitív teszt csak azt mutatja, hogy a helyes út megy; a biztonsági állítás a hibakezelésen is múlik.
+.PP
+A negyedik lépés a maradék kockázat dokumentálása. A végponti kompromittálódás, a kulcsmásolat és a naplózás kockázata nem tűnik el a modulhitelesítéssel. A döntéshozó csak ezek ismeretében fogadhatja el a kockázatot. :3 btw, a pecsét nem takarja el a rossz kulcskezelést.
+.PP
+A vizsgálat eredménye lehet részleges megfelelés vagy bizonyíték hiánya. Ha a modul nem validált, ezt nem szabad FIPS-minősítésként eladni. Ha a konfiguráció eltér a tanúsítványtól, szintén külön értékelés kell. A könyv célja, hogy az olvasó tudja, hogyan kell ezt a különbséget dokumentálni.
+.SH
+Algoritmus-választási útmutató
+.TP
+AES-GCM
+AEAD titkosításhoz használható, ha a nonce egyedi és a kapcsolódó adat megadott. A CBC önmagában nem hitelesít; a GCM nonce-újrahasználata komoly kockázat.
+.TP
+SHA-256
+Általános nyers hash és integritás-ellenőrzéshez lehet használni, de nem jelszó-KDF és nem hitelesít önmagában.
+.TP
+HMAC-SHA-256
+Kulcsos üzenethitelesítéshez használható; a kulcs előkészítése és a konstans idejű összehasonlítás is számít.
+.TP
+HKDF-SHA-256
+Kulcsszármaztatáshoz extract-and-expand módon; nem jelszó tárolására és nem véletlengenerálásra.
+.TP
+Argon2id
+Jelszóvédelemhez adaptív KDF-ként lehet használni, ha a paraméterek és a só kezelése dokumentált.
+.TP
+bcrypt
+Jelszó hízelgéséhez és adaptív tároláshoz használatos példa; a paraméterek és a só kezelése itt is kritikus.
+.TP
+RSA-PSS
+Digitális aláíráshoz PSS paddinggel; az OAEP titkosításhoz való, nem aláíráshoz.
+.TP
+Ed25519
+EdDSA-alapú aláíráshoz; a kulcsgenerálás és a hitelesítés külön lépések.
+.TP
+ML-KEM
+Posztkvantum kulcsbeágyazáshoz FIPS 203 szerint; a library támogatottságát külön kell ellenőrizni.
+.TP
+ML-DSA és SLH-DSA
+Posztkvantum aláíráshoz FIPS 204 és 205 szerint; a méret és a teljesítmény külön elemzés kell.
+.SH
+Státusz- és migrációs példák
+.PP
+Egy régi rendszer FIPS 140-2 modulra hivatkozik. A dokumentum nem bizonyítja az aktuális megfelelést; a CMVP átmeneti szabályait és a tanúsítvány érvényességét külön kell ellenőrizni. A migráció során új modulverziót vagy új tanúsítványt kell beszerezni, ha a követelmények ezt megkövetelik.
+.PP
+Egy másik rendszer FIPS 186-4 aláírási paramétereket használ. A szabvány visszavont, ezért a paramétereket a FIPS 186-5-höz kell igazítani, ahol ez szükséges. A régi kulcsok és aláírások kompatibilitása külön üzleti döntés, nem automatikus biztonsági garancia.
+.PP
+A TLS 1.3 korábbi RFC 8446 leírása történeti; az RFC 9846 az aktuális. A régi TLS 1.0 és 1.1 támogatása csak migrációs kivétel lehet, minimális verzióval és hitelesített verziótárgyalással. A downgrade nem elfogadható biztonsági terv.
+.PP
+A PQC migrációnál a library támogatottsága és a protokoll verziózása külön kérdés. A ML-KEM, ML-DSA és SLH-DSA szabványok megjelenése nem jelenti azt, hogy minden ökoszisztéma azonnal átállt. A hibrid módot hitelesíteni és downgrade ellen védeni kell.
+.SH
+További gyakorlatok és megoldásaik
+.TP
+1
+Miért nem elég azt mondani, hogy egy library FIPS-kompatibilis? Megoldás: modul, verzió, környezet és tanúsítvány azonosítása kell; a library neve önmagában nem bizonyíték.
+.TP
+2
+Miért nem használható a SHA-256 jelszó tárolására? Megoldás: gyors, ezért a támadó sok találgatást végezhet el olcsón; adaptív sózott KDF kell.
+.TP
+3
+Mi a különbség az OAEP és a PSS között? Megoldás: az OAEP titkosításhoz, a PSS aláíráshoz való padding séma.
+.TP
+4
+Miért kell a PQC migrációt verziózni? Megoldás: a hibrid vagy régi mód downgrade-et okozhat, ha a verziótárgyalás nem hitelesített.
+.TP
+5
+Mi a teendő, ha a library forrása vendored, de nincs modulhitelesítés? Megoldás: forrásként használható az elemzéshez, de a megfelelést külön CMVP-bizonyítékkal kell igazolni.
+.SH
 Biztonsági határok
 .PP
 A szabvány jelenléte nem bizonyítja, hogy egy adott implementáció validált. A PQC-szabványok sem automatikusan integráltak minden library-be. A FIPS 198-1 és más kiadások státuszát a lekérdezés dátumával együtt kell kezelni.
@@ -76,6 +203,81 @@ Melyik FIPS-szabvány kell SHA-3-hoz? Megoldás: FIPS 202.
 .TP
 3
 Miért nem elég azt mondani, hogy a termék FIPS-kompatibilis? Megoldás: modul-, algoritmus- és tanúsítványszintű ellenőrzés kell.
+.SH
+Kitalált CMVP-eset: bizonyítéklánc helyett állítás
+.PP
+A következő eset kitalált termékre épül, nem valós tanúsítványra. A LabVault egy helyi fájleszköz, a LabModule 1.0 pedig egy közös laboratóriumi moduljelölt. Sem a név, sem a verzió nem jelent CMVP-listázást. A példa azért hasznos, mert látszik rajta, hol szakad meg a bizonyíték: a modulnév és az algoritmus neve még nem tanúsítvány.
+.TP
+Termék és cél
+A LabVault titkosított fájlokat készít, és a marketing anyagban a FIPS 140-3 megnevezés szerepel. A review kérdése nem az, hogy mennyire hangzik jól az állítás, hanem az, hogy milyen modul, melyik verzió, melyik környezet és melyik tanúsítvány támasztja alá.
+.TP
+Modul határai
+A modul a titkosítást, a hitelesítést és a kulcsfelhasználást végző réteg. A fájlparser, a naplózó és a kulcstár külön rétegként szerepelnek a modellben. Ha a parser a modulon kívül módosíthatja a bemenetet, azt a határrajzon láthatóvá kell tenni.
+.TP
+Futtatási környezet
+A példa egy laboratóriumi Linux környezetet és egy x86-64 platformot ír le. A pontos kernel-, bibliotekaverzió-készlet és a hardver jellemzői hiányoznak, ezért a környezeti megfelelés sem igazolható.
+.TP
+Tanúsítvány
+A CMVP azonosítója nem áll rendelkezésre. Ez nem apró formai hiány: nélkülözhetetlen mező, amely nélkül a modulhitelesítési állítás nem nyújtható be bizonyítékként.
+.TP
+Helyes következtetés
+A termék lehet technikai értelemben hasznos példa, de a FIPS-minősítés nem igazolható. A review eredménye az legyen: bizonyíték hiányzik, nem pedig az, hogy a pecsétet nagyobb betűvel írjuk ki.
+.PP
+A CMVP ellenőrzés első lépése a modul azonosítása. A modulnév, verzió, forrás vagy bináris azonosító, hardver és szoftver környezet együtt alkotja a vizsgálható tárgyat. Ezután következik a határ és az üzemmód leírása: mely szolgáltatásokat nyújtja a modul, mely műveletek futnak a modulon kívül, és mely konfigurációk tiltottak. Végül a tanúsítványhoz kell kötni az algoritmusokat és a korlátokat. Ha bármelyik láncszem hiányzik, a megfelelés csak feltételezés marad. :3 btw, a CMVP nem varázslap a rossz dokumentációra.
+.PP
+Egy jó bizonyítékjegyzék sorai így nézhetnek ki. A modul: LabModule 1.0, fiktív példa. A környezet: laboratóriumi Linux, x86-64, hiányzó részletekkel. Az algoritmusok: AES-GCM, SHA-256 és HMAC-SHA-256. Az üzemmód: csak a dokumentált titkosítási és hitelesítési út. A tanúsítvány: hiányzik. A korlát: CMVP-listázás nem bizonyított. A döntés: a megfelelés nem állítható. Ez a jegyzék tudatosan nem tartalmaz kitalált tanúsítványszámot, mert az olyan lenne, mint egy hamis aláírás.
+.SH
+Algoritmus- és státuszelemzés konkrét példákkal
+.PP
+Az AES-GCM példa jól mutatja a különbséget az algoritmus és a modul között. A FIPS 197 az AES-t írja le, a GCM működési mód pedig a hitelesített titkosítást adja. Egy AES-GCM hívás önmagában nem bizonyítja, hogy a modul validált, a nonce egyedi, a kapcsolódó adat hitelesített és a hibakezelés egységes. A review ezért külön kérdezi a kulcsot, a nonce-t, az AAD-t, a tag hosszát és a visszafejtés sorrendjét. A CBC nem helyettesítheti ezt a modellt pusztán azért, mert ismertebb.
+.PP
+A SHA-256, a HMAC-SHA-256 és az HKDF-SHA-256 nem ugyanazt a feladatot oldja meg. A nyers hash integritás-ellenőrzésre vagy adat azonosítására használható, de nem hitelesít kulcs nélkül és nem jelszó-KDF. A HMAC kulcsos hitelesítő, amelyhez konstans idejű összehasonlítás és helyes kulcskezelés kell. Az HKDF kulcsszármaztatás, nem véletlengenerátor és nem jelszótárolási megoldás. Ha egy termék mindhármat ugyanarra a kulcsra építi, a review már a kulcsszétválasztást is megkérdőjelezi.
+.PP
+A FIPS 198-1 HMAC-szabványról a függelék lekérdezett állapota visszavonási és SP 800-224-átviteli tervezést említ. Ez nem azt jelenti, hogy a HMAC azonnal tiltott vagy használhatatlan, de azt igen, hogy a státuszt a használat előtt újra kell ellenőrizni. A helyes jegyzet: történeti és aktuális hivatkozás külön kezelendő, a lekérdezés dátuma mellett. A bizonytalan státusz nem jogosít fel arra, hogy a dokumentumot csendben eltüntessük.
+.PP
+A FIPS 186-5 digitális aláírási szabvány; az előző, FIPS 186-4 kiadást 2024-ben visszavonták. Egy régi RSA-PSS vagy más aláírási példa ezért nem maradhat automatikusan aktuális paraméterajánlásként. A migrációkor ellenőrizni kell a kulcsformátumot, a paddingot, a paramétereket és a régi aláírások kompatibilitását. Az OAEP titkosítási padding, a PSS aláírási padding; a kettő nem csereszabatos. Az Ed25519-hivatkozás sem helyettesíti a modul jóváhagyottságának ellenőrzését.
+.PP
+A posztkvantum-szabványok külön státuszelemzést igényelnek. A FIPS 203 az ML-KEM, a FIPS 204 az ML-DSA és a FIPS 205 a SLH-DSA szabványa. A szabvány megjelenése nem bizonyítja, hogy egy adott vendored forrás, könyvtár vagy hardver támogatja az algoritmust. A hibrid átmenetben a régi és az új kulcscsere vagy aláírás külön verziót kapjon, és a verziótárgyalás legyen hitelesítve. Ellenkező esetben egy downgrade észrevétlen maradhat.
+.SH
+Történeti és átmeneti kiadások auditálása
+.PP
+A FIPS 140-2 történeti vagy átmeneti példa. Egy régi tanúsítvány jelenléte nem bizonyítja az aktuális FIPS 140-3 megfelelést. A CMVP átmeneti szabályait és a tanúsítvány érvényességét külön kell olvasni; a könyv nem dönt helyetted az üzleti elfogadásról. A helyes review feljegyzés: régi szabvány, régi tanúsítvány, új követelmény, migrációs felelős.
+.PP
+A FIPS 186-4 visszavont és a FIPS 186-5 lépett a helyébe. A FIPS 196 2015-ben visszavont, ezért entity-authentication hivatkozásként csak történeti kontextusban használható. A 2012-es FIPS 180-4 kiadás visszavont és az upd1 helyettesítette. Ezek a példák nem azt jelentik, hogy minden régi implementáció azonnal rossz; azt jelentik, hogy a státuszt és a kompatibilitást explicit módon kell kezelni.
+.PP
+A TLS 1.3 korábbi RFC 8446 leírása történeti, az RFC 9846 az aktuális specifikáció a függelékben lekérdezett állapot szerint. A régi TLS 1.0 és 1.1 támogatása migrációs kivétel lehet, nem alapértelmezett biztonsági terv. A downgrade ellen minimális verziót, hitelesített verziótárgyalást és negatív tesztet kell tervezni. :3 a régi szabvány nem szép emlék, hanem kockázati forrás.
+.SH
+Megoldott megfelelési gyakorlatok
+.TP
+1. gyakorlat
+Egy library leírása azt állítja, hogy FIPS 140-3 tanúsítvánnyal rendelkezik, de a dokumentációban nincs modulverzió és tanúsítványszám. Mi a review eredménye?
+.PP
+Megoldás: a modul azonosítása és a tanúsítvány ellenőrzése hiányzik. A library neve és a szabvány neve nem elegendő. A helyes állítás az, hogy a megfelelés nem igazolható, amíg a modul, a verzió, a környezet és a CMVP-bizonyíték nem kapcsolódik össze.
+.TP
+2. gyakorlat
+Miért nem elegendő egy AES-GCM példához, hogy a library AES-t használ?
+.PP
+Megoldás: az algoritmus csak egy réteg. A nonce egyedisége, a kulcskezelés, az AAD, a tag ellenőrzése, a hibakezelés és a modulhitelesítés külön ellenőrizendő. A szabványos algoritmus nem javítja az újrahasznált nonce-t vagy a szivárgó hibát.
+.TP
+3. gyakorlat
+Egy alkalmazás SHA-256 hash-ben tárolja a jelszavakat, majd azt állítja, hogy jó jelszóvédelem. Mi a hiba?
+.PP
+Megoldás: a gyors hash lehetővé teszi a nagy sebességű találgatást. Sózott, adaptív jelszó-KDF, például megfelelően paraméterezett Argon2id kell, és a paramétereket dokumentálni kell. A hash és a KDF feladata nem ugyanaz.
+.TP
+4. gyakorlat
+Mi a teendő egy FIPS 186-4 alapú aláírási modulnál?
+.PP
+Megoldás: azonosítani kell a régi paramétereket és kulcsokat, ellenőrizni a FIPS 186-5 követelményeit, majd külön kezelni a kompatibilitást és a migrációt. A visszavonás nem jelenti azt, hogy a régi aláírások érvénytelenek, de az új fejlesztés nem hivatkozhat automatikusan a régi szabványra.
+.TP
+5. gyakorlat
+Egy hibrid PQC protokollban a szerver visszatérhet a régi kulcscsere módra. Mi a kockázat és a védelem?
+.PP
+Megoldás: downgrade és bizalmassági illetve hitelesítési kockázat. A módokat verziózni kell, a tárgyalást hitelesíteni, és negatív tesztben bizonyítani, hogy a visszatérés nem sikerülhet. A library támogatottsága önmagában nem védelem.
+.TP
+6. gyakorlat
+Egy CMVP-listában szereplő modul neve megegyezik a termék library nevével. Elég ez?
+.PP
+Megoldás: nem. A verzió, a hardver és szoftver környezet, a modul határai és a konkrét konfiguráció is egyeznie kell a tanúsítvánnyal. A hasonló név csak kiindulópont, nem azonosító bizonyíték.
 .SH
 Összefoglaló
 .PP
