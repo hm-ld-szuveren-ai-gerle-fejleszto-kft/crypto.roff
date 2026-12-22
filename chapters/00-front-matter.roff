@@ -1,0 +1,40 @@
+.\" @section 00-front-matter
+.NH
+Előszó és használati útmutató
+.SH
+Célközönség és előfeltételek
+.PP
+:3 btw, ez egy könyv, nem egy varázskalap. Aki magyar érettségi 5-ös matekszinten van, annak elég a kiindulás; a moduláris aritmetikát, az algebrát és a valószínűséget az első fejezetek újraépítik.
+.PP
+A könyv modern szimmetrikus titkosítást, hash-eket, KDF-eket, Diffie–Hellmant, RSA-t, elliptikus görbéket, aláírásokat, PKI-t, protokollokat, kulcskezelést, FIPS-szabványokat és posztkvantum-irányt tárgyal. A deprecated dolgok csak akkor jönnek elő, ha a tudásépítéshez vagy a migrációhoz kellenek.
+.SH
+Hogyan olvasható
+.TP
+01–02
+Matematika és bizalom: moduláris aritmetika, algebra, valószínűség.
+.TP
+03–06
+Fenyegetési modell, hash, MAC, KDF és szimmetrikus titkosítás.
+.TP
+07–12
+Nyilvános kulcsú módszerek, aláírás, PKI, véletlen, protokollok és konkrét eszközök.
+.TP
+13–17
+LibreSSL, OpenSSH, libsodium, FIPS, biztonságos megvalósítás és capstone.
+.TP
+18
+A függelék: minden internetes forrás itt szerepel, sehol máshol.
+.SH
+Biztonsági hatókör
+.PP
+A laborok kizárólag helyi, tesztadatos példák. Nincs éles jelszó, valódi kulcs vagy távoli host. A capstone bevált eszközöket hív; nem házi AES-, RSA- vagy protokollimplementáció. A libsodium példája forrásalapú, mert a jelenlegi gépen nincs telepítve.
+.PP
+:3 Real talk: a biztonság nem attól lesz cooked, hogy egy library-t berakunk, hanem attól, hogy jó modellt, jó paramétereket és jó review-t használunk.
+.SH
+Forráspolitika
+.PP
+Bármely az internetről elérhető forrás használható. A törzsfejezetekben nincs inline hivatkozás vagy URL; minden forrás kizárólag a 18-as függelékben szerepel egyedi azonosítóval, verzióval és UTC lekérdezési dátummal.
+.SH
+A könyv ígérete
+.PP
+A végén az olvasó nem azt mondja, hogy „működik valahogy”, hanem hogy tudja, mit miért használ, hol a határ, és hogyan kellene biztonságosan megvalósítani egy kis eszközt. :3
