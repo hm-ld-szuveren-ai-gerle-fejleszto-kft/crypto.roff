@@ -43,6 +43,8 @@ A moduláris egész számok összeadása additív csoportot ad. A null elem az i
 A nemnulla elemek szorzása mod 7-ben multiplikatív csoportot ad, mert 7 prím. A 3 inverze 5, hiszen 3*5 = 15 = 1 mod 7. A 2 inverze 4, hiszen 2*4 = 8 = 1 mod 7. A 0-nak nincs multiplikatív inverze, ezért a teljes Z_7 nem alkot multiplikatív csoportot. A nemnulla elemek multiplikatív csoportot alkotnak, és a teljes Z_7 test.
 .PP
 Mod 8-ban már más a helyzet. A 2-nek nincs multiplikatív inverze, mert gcd(2,8) = 2. Bármely 2*x szorzás páros maradékot adhat, soha nem 1-et. Ezért Z_8 gyűrű, de nem test. A különbség nem csak elnevezés: a lineáris egyenletek megoldása és a kulcsparaméterek értelmezése is más lesz.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l.
@@ -53,6 +55,8 @@ Gyűrű mod 8@2 nem invertálható@Nem minden elemnek van inverze
 Véges test GF(2)@0 és 1@Bináris műveletek
 Vektortér GF(7) felett@Két koordinátás vektor@Lineáris kombinációk
 .TE
+.ps 10
+.vs 12
 .PP
 A csoportaxiómák ellenőrzésekor külön kell nézni a zártságot is. Ha egy művelet két elemét összeadva vagy szorozva nem a halmazon belüli eredményt kapunk, a halmaz nem csoport az adott műveletre. A moduláris műveleteknél a maradékvétel biztosítja a zártságot, de a többi axiómát is külön kell ellenőrizni. :3 btw, a „csoport” szó nem díszítő jelző.
 .SH
@@ -88,6 +92,8 @@ Valószínűség, entrópia és kulcsok
 A valószínűségi modellhez először a kimenetelteret kell megadni. Két bitnél a tér négy elemből áll; egy torzított bitnél a két kimenetel valószínűsége nem egyenlő. A függetlenség feltétele is fontos: két bit akkor független, ha az egyik kimenetele nem változtatja meg a másik valószínűségét. A korrelált bitek entrópiája kisebb lehet, mint a külön-külön számolt értékek összege.
 .PP
 A Shannon-entrópia képlete H(X) = -sum p(x)*log2(p(x)). A min-entrópia H_inf(X) = -log2(max p(x)). Az első az egész eloszlást veszi figyelembe, a második a legrosszabb, legvalószínűbb kimenetelből indul ki. Kulcsoknál a min-entrópia különösen érzékeny a gyenge seedre, mert egy gyakori kimenetel már önmagában közelítő támadási lehetőséget jelez.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l.
@@ -97,12 +103,16 @@ Három egyenletes bit@log2(8)@3 bit
 Torzított bit, p(0)=0.75@Shannon-entrópia@körülbelül 0.811 bit
 Ugyanaz a torzított bit@min-entrópia@körülbelül 0.415 bit
 .TE
+.ps 10
+.vs 12
 .PP
 A kulcs generálásánál nem elég azt mondani, hogy a kimenet „véletlen”. Meg kell adni, hány lehetséges kulcs van, milyen eloszlás szerint választódnak, és ki ismerheti a seedet vagy az állapotot. Ha a generátor determinisztikus, a véletlenség nem a kimenet látszatától, hanem a forrás titkosságától és a támadó számítási képességétől függ. :3 feral hiba ezt összekeverni.
 .SH
 A csoportaxiómák gyakorlati ellenőrzése
 .PP
 A csoport definícióját négy kérdésre lehet bontani. Zárt-e a művelet a halmazon? Asszociatív-e? Van-e identitás? Minden elemnek van-e inverze? A gyakorlatban a maradékos műveleteknél a zártság általában könnyen látható, de az inverz és az identitás nem automatikus. A moduláris példák ezért jó kiindulási pontok a fogalmak ellenőrzéséhez.
+.ps 6
+.vs 7
 .TS
 tab(@), allbox;
 l l l.
@@ -112,6 +122,8 @@ Asszociativitás@(a+b)+c = a+(b+c)?@Az egész számok művelete örökli a tulaj
 Identitás@Van-e olyan elem, amely nem változtat?&Additív identitás a 0; multiplikatív az 1
 Inverz@Minden elem kap-e identitást adó párt?&5 additív inverze 2; 3 multiplikatív inverze 5
 .TE
+.ps 10
+.vs 12
 .PP
 A mod 7 multiplikatív csoportban a 3 generátorként is látható. A hatványai sorban: 3^1 = 3, 3^2 = 2, 3^3 = 6, 3^4 = 4, 3^5 = 5 és 3^6 = 1 mod 7. A hat hatvány mind a hat nemnulla elemet megadja, ezért a csoport rendje 6 és a 3 generátor. A későbbi diszkrét logaritmus fejezetben éppen azt nehezíti meg a támadónak, ha egy nagy csoportban nem ismerjük a generátor és az elem közötti kitevőt.
 .PP
@@ -126,6 +138,8 @@ A GF(2) feletti polinomok műveletei binárisak. Az összeadásnál az azonos fo
 Vegyük a modulus x^2 + x + 1 polinomját. Először számoljuk ki (x + 1)*(x + 1)-et. A normál szorzás x^2 + 2*x + 1, GF(2)-ben pedig x^2 + 1, mert a 2*x együtthatója 0. A modulus miatt x^2 = x + 1, ezért x^2 + 1 = (x + 1) + 1 = x. Tehát (x + 1)^2 = x a kapott véges testben.
 .PP
 Most számoljuk ki x*(x + 1)-et. A normál szorzás x^2 + x. A modulus szerint x^2 = x + 1, ezért x^2 + x = (x + 1) + x = 1, mert x + x = 0. Az x és az x + 1 tehát egymás multiplikatív inverzei ebben a GF(4) reprezentációban. A példában a polinommaradék nem dísz: nélküle a magas fokú tagok nem lennének kanonikusak.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l.
@@ -137,6 +151,8 @@ GF(2)-beli művelet@Eredmény@Magyarázat
 x*(x+1) mod (x^2+x+1)@1@x^2 = x+1 miatt
 (x+1)*(x+1) mod (x^2+x+1)@x@x^2+1 = x
 .TE
+.ps 10
+.vs 12
 .PP
 A véges test elemei nem feltétlenül egyszerű egész számok. A GF(4) elemei lehetnek polinomok is, bár a halmaz mérete négy. A koordináták, a bitek és a polinom-együtthatók különböző reprezentációk lehetnek ugyanannak a testnek. A kódolásnál ezért meg kell adni a bázist vagy a moduluspolinomot, különben ugyanaz a kifejezés több értelmet kaphat.
 .PP
@@ -147,6 +163,8 @@ Valószínűségi modellek és kulcsminőség
 A valószínűségi modellben a feltételes valószínűség is szerepelhet. Ha két független, egyenletes bit közül az első ismert, a második még mindig 0 vagy 1 valószínűséggel 1/2 értékű. Ha viszont a bitek mindig azonosak, csak a 00 és 11 kimenetel lehetséges, mindegyik 1/2 valószínűséggel. A két bit összesített entrópiája ebben az esetben 1 bit, nem 2 bit.
 .PP
 Ez a példa azt mutatja, miért nem elég a bitek számát megszorozni. A korreláció csökkenti a bizonytalanságot, még ha minden egyes bit látszólag egyenletes is. A kulcsgenerálásnál a seed, az állapot és a kimenetek közötti függőség is a modell része. Egy determinisztikus generátor kimenetei lehetnek statisztikailag egyenletesek, miközben a teljes sorozat egyetlen seedből rekonstruálható.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l.
@@ -155,6 +173,8 @@ Független egyenletes bitek@00, 01, 10, 11 egyenlő valószínűséggel@2 bit
 Mindig azonos bitek@00 és 11, mindegyik 1/2 valószínűséggel@1 bit
 Ismétlődő seed@Ugyanaz a sorozat minden munkamenetben@A biztonság nem következik az eloszlásból
 .TE
+.ps 10
+.vs 12
 .PP
 A kulcsminőség review-jánál öt kérdést érdemes feltenni. Mennyi a lehetséges kulcsok száma? Egyenletes-e az eloszlás? Ki ismeri a seedet? Ismétlődik-e az állapot? Van-e független véletlen forrás? Ha valamelyik kérdésre nincs válasz, a „random kulcs” állítás nem igazolható. A min-entrópia segít a legvalószínűbb kimenetel kezelésében, de nem pótolja a forrás hitelességét.
 .PP
@@ -169,6 +189,8 @@ A moduláris lineáris egyenletrendszerek megoldásához a Gauss-eliminációt u
 Ellenőrzésképpen x + y = 0 + 5 = 5, és x + 2*y = 0 + 10 = 10 = 3 mod 7. Mindkét egyenlet teljesül. A lépés nem a valós számok osztása volt: a második egyenletből az elsőt kivontuk, majd a maradékokat vettük. A GF(7) minden nemnulla együtthatója invertálható, ezért a későbbi eliminációs lépések is elvégezhetők.
 .PP
 A modulus nem prím esetén már nem ez a helyzet. Mod 8-ban a 2*y = 1 egyenletnek nincs megoldása, mert a 2 nem invertálható és a gcd(2,8) = 2 nem osztja az 1-et. Ha egy eliminációs lépéshez éppen ilyen együtthatóval kellene osztani, a rendszer nem oldható meg ugyanazzal a módszerrel. Ezért a test feltétel nem csak elméleti: a lineáris algebrai lépések érvényességét is meghatározza.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l.
@@ -178,6 +200,8 @@ Kivonás@y = 3 - 5 = -2 = 5@Második ismeretlen
 Visszahelyettesítés@x = 5 - 5 = 0@Első ismeretlen
 Ellenőrzés@0 + 5 = 5; 0 + 2*5 = 10 = 3@Mindkét egyenlet stimmel
 .TE
+.ps 10
+.vs 12
 .PP
 A mátrixos leírásban ugyanez a gondolatmenet: a sorokat lineáris kombinációkkal egyszerűsítjük, majd visszahelyettesítünk. A skaláris szorzás és az összeadás a test műveletei, nem a gép lebegőpontos aritmetikája. A pontos reprezentáció és a modulus ismerete nélkül a mátrixinverz vagy az egyenletrendszer nem értelmezhető egyértelműen.
 .SH
@@ -192,6 +216,8 @@ A véletlengenerátor és a csoport paraméterei külön bizonyítékot igényel
 A véletlen forrás review-ja
 .PP
 A véletlen forrás értékelésekor először a forrást magát kell azonosítani. Operációs rendszer véletlen eszköze, hardver zaj vagy más hiteles forrás lehet a kiindulás, de a konkrét API és a felhasználás módja számít. A seedet nem szabad kódban, naplóban vagy együtt a kulccsal tárolni. A generátor állapotát csak a tervezett életciklusban szabad használni.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l.
@@ -202,6 +228,8 @@ Seed@Titkos tárolás és korlátozott hozzáférés
 Kimenet@Statisztikai ellenőrzés és ismétlődés-vizsgálat
 Visszaállítás@A kulcsvesztés utáni biztonságos újraindítás
 .TE
+.ps 10
+.vs 12
 .PP
 A statisztikai tesztek nem bizonyítják a kriptográfiai biztonságot, de segíthetnek a durva hibák észrevételében. Az ismétlődő minták, a gyenge seed vagy a korrelált bitek külön figyelmet igényelnek. A determinisztikus generátor esetén a seed titkossága és az állapot frissessége a kulcsfontosságú. A laborban ezeket csak leírjuk; nem futtatunk véletlengenerátort és nem telepítünk könyvtárat. :3 feral hiba a tesztet biztonsági tanúsítványnak tekinteni.
 .SH
@@ -224,6 +252,8 @@ Hány egyenletes kimenetele van egy három bites kulcsnak, mekkora az entrópia,
 A véges testek dokumentálása
 .PP
 A véges test használatakor a paraméterjegyzéknek tartalmaznia kell a test nevét vagy méretét, a karakterisztikát, a moduluspolinomot, ha szükséges, valamint a műveletek reprezentációját. A GF(7) és a GF(2^3) egymástól nagyon különböző számolási modellt jelent, bár mindkettő véges test. A dokumentáció nélkül a polinomok és a számok reprezentációja összekeverhető.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l.
@@ -234,6 +264,8 @@ Reprezentáció@Egész számok, bitek vagy polinom-együtthatók
 Paraméterforrás@Hiteles specifikáció és felülvizsgált paraméterek
 Biztonsági határ@A példa nem éles kulcs és nem protokollparaméter
 .TE
+.ps 10
+.vs 12
 .PP
 A review listája végén ellenőrizzük a csoportot, a testet, a véletlen forrást és a kulcs életciklusát külön-külön. A csoportaxiómák bizonyítják a matematikai szerkezetet, a valószínűségi modell a kulcsok eloszlását írja le, a megvalósítás pedig a konkrét lépéseket. Ha ezek közül bármelyik hiányzik, a fejezet következtetése nem terjedhet ki a teljes rendszerre. :3 btw, a jó algebra nem automatikus biztonsági terv.
 .SH

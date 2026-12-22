@@ -39,6 +39,8 @@ A védelem után is megmaradó kockázat. Ezt nem szabad eltüntetni a dokumentu
 A modell elkészítése
 .PP
 A modell első lépése az erőforráslista. Egy üzenetküldő rendszerben lehet a tartalom, a kulcs, a nyilvános kulcs hirdetése, az auditnapló és a szolgáltatás elérhetősége. Mindegyikhez külön kell megadni, ki férhet hozzá és mi történik kompromittálódáskor. Ha csak azt írjuk, hogy „az adat védett”, nem tudjuk, melyik kontroll mit fed le.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l.
@@ -49,6 +51,8 @@ Feladó identitása@Hitelesítés@Nyilvános kulcs helyettesítése
 Auditnapló@Sértetlenség és elszámoltathatóság@Törlés vagy átírás
 Szolgáltatás@Elérhetőség@Túlterhelés vagy kulcsvesztés
 .TE
+.ps 10
+.vs 12
 .PP
 A következő lépés a támadói képességek listája. Passzív támadó csak olvashatja a forgalmat; aktív támadó módosíthatja, törölheti vagy újra elküldheti az üzeneteket. A végponti támadó a kulcsokat is elérheti, de ez más modell, mint a hálózati lehallgatás. A downgrade olyan aktív támadás, amely a gyenge módot vagy régi protokollt kényszeríti ki.
 .PP
@@ -76,6 +80,8 @@ Eve olvashatja és módosíthatja mindkét oldalt
 .fi
 .PP
 A megoldás nem egyszerűen „erősebb titkosítás”: efemér kulcsokkal létrehozott közös titok, hitelesített nyilvános kulcsok és aláírás szükséges. A protokoll ezután már nem csak titkosít, hanem azonosít is. A frissesség külön réteg: egy korábban érvényes, de visszavont kulcs vagy üzenet újra felbukkanhat.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l.
@@ -87,6 +93,8 @@ Visszajátszás@Frissesség és protokoll-állapot
 Downgrade@Biztonságos verziótárgyalás és minimális szint
 Végponti kompromittálás@Hozzáférés-szabályozás és észlelés; a kriptográfia önmagában nem elég
 .TE
+.ps 10
+.vs 12
 .PP
 A vázlatot negatív tesztekkel lehet ellenőrizni. Ha Eve hamis nyilvános kulcsot hirdet, a hitelesítési láncnak meg kell szakadnia. Ha egy korábban elfogadott üzenetet újra küldenek, az állapotnak el kell utasítania. Ha egy módosított üzenet hitelesítője érvénytelen, a feldolgozásnak meg kell állnia. Ha ezek közül bármelyik csendesen engedélyezett, a modell nem teljesül.
 .PP
@@ -95,6 +103,8 @@ A fail closed elv azt jelenti, hogy hiba esetén nem folytathatjuk biztonságosn
 Kockázatelemzés és védekezés
 .PP
 A kockázatot nem csak a technikai bonyolultság alapján ítéljük meg. A hatás lehet adatvesztés, személyazonosság-hamisítás, pénzügyi kár vagy elérhetetlenség. A valószínűséget a támadói képesség, a hozzáférés és a meglévő kontrollok alapján becsüljük. A magas hatású, nehezen észrevehető hibák külön figyelmet igényelnek.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l l.
@@ -105,6 +115,8 @@ Visszajátszott kérés@Közepes vagy magas@Közepes@Egyszeri feldolgozás és f
 Downgrade@Magas@Közepes@Verziótárgyalás minimális szinttel
 Szolgáltatás leállása@Közepes@Változó@Tartalék és túlterhelésvédelem
 .TE
+.ps 10
+.vs 12
 .PP
 A védekezés több rétegű lehet. A titkosítás a tartalmat védi, a MAC a módosítást észleli, a hitelesítés a személyazonosságot igazolja, a frissesség a visszajátszást akadályozza. Egy réteg hibája nem feltétlenül teszi használhatatlanná a többit, de a modellnek látnia kell a függőségeket. :3 cooked hiba azt hinni, hogy egyetlen algoritmus mindent megold.
 .PP
@@ -121,6 +133,8 @@ A downgrade elleni védelemhez minimális biztonsági szintet kell meghatározni
 A fenyegetések osztályozása
 .PP
 A fenyegetéseket nem elég egy listában felsorolni; azt is meg kell mondani, melyik biztonsági célt érintik. A spoofing a személyazonosságot hamisítja, a tampering az adatot módosítja, a repudiation pedig azt teszi lehetővé, hogy egy műveletet letagadjanak. Az information disclosure a bizalmasságot sérti, a denial of service az elérhetőséget, az elevation of privilege pedig több jogosultságot szerez. Ez a besorolás segít abban, hogy a kontrollok ne csak általános jelszavakat kapjanak.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l l.
@@ -132,10 +146,14 @@ Information disclosure@Titkosított adat olvasása@Bizalmasság@Titkosítás és
 Denial of service@A szolgáltatás túlterhelése@Elérhetőség@Túlterhelésvédelem és tartalék
 Elevation of privilege@Egy felhasználó adminisztrátori jogot szerez@Hozzáférés-szabályozás@Szerep és jogosultság ellenőrzése
 .TE
+.ps 10
+.vs 12
 .PP
 Az osztályozás nem helyettesíti a konkrét eseményt. Egy hamis kulcs hirdetése spoofing lehet, de ugyanakkor aktív hálózati tampering is, ha a forgalmat módosítja. A modellben a fő célt és a támadói lépést külön kell rögzíteni. Így egy későbbi review látja, hogy melyik kontroll melyik lépést állítja meg, és melyik csak a következményt enyhíti.
 .PP
 Az attack tree a célokból indul ki. A fő cél lehet egy kulcscsere sikeres befejezése; az alcélok a kulcsok létrehozása, a hirdetések hitelesítése és a munkamenet frissessége. Ha valamelyik alcél nélkül a fő cél nem érhető el biztonságosan, a modell hiányos. A fa minden leveléhez kontroll és teszt tartozik.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l.
@@ -145,12 +163,16 @@ Biztonságos üzenetküldés@Hitelesített titkosítás@Módosítás és lehallg
 Egyszeri feldolgozás@Frissesség és állapot@Visszajátszás
 Biztonságos verzió@Minimális biztonsági szint@Downgrade
 .TE
+.ps 10
+.vs 12
 .PP
 A fa nem azt állítja, hogy minden fenyegetés megszüntethető. A végponti kompromittálás például a kulcsokhoz való hozzáférést is érintheti, ezért a modellben maradék kockázat marad. A kontroll akkor hatékony, ha a támadói lépést valóban megakadályozza vagy észleli. A „van ilyen funkciónk” állítás önmagában nem bizonyíték.
 .SH
 A kontroll nyomon követése
 .PP
 A követelmények nyomonkövetése összeköti a biztonsági célt, a fenyegetést, a kontrollt és a tesztet. Az R1 az üzenet bizalmasságát írja elő; a T1 a lehallgatást modellezi; a C1 a titkosítást és kulcskezelést írja le; a teszt a kulcs nélküli olvasást és a naplók ellenőrzését foglalja magában. Ha egy követelményhez nincs teszt, a megvalósítás állapota nem igazolható.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l l l.
@@ -161,6 +183,8 @@ R3 hitelesítés@T3 hamis kulcs@C3 hitelesített kulcs@Hamis hirdetés elutasít
 R4 frissesség@T4 visszajátszás@C4 állapot@Korábbi üzenet elutasítása@Állapotvesztés
 R5 elérhetőség@T5 túlterhelés@C5 tartalék@Túlterhelés szimulációja@Infrastruktúrahiba
 .TE
+.ps 10
+.vs 12
 .PP
 A nyomonkövetés nem statikus dokumentum. Ha egy kontroll változik, a követelmény, a teszt és a maradék kockázat is frissül. A review során kérdezzük meg, hogy a teszt a valódi útvonalat éri-e el, és hogy a napló valóban tartalmazza-e az eseményt. A zöld teszt önmagában nem bizonyítja, hogy a modell teljes.
 .PP
@@ -188,6 +212,8 @@ A visszajátszás nem ugyanaz, mint a lehallgatás. A támadó egy korábban ér
 A példa nem igényel kriptográfiai számolást. A lényeg az állapotkezelés: Bobnak nyilvántartania kell, melyeket dolgozott már fel, és mi történik állapotvesztéskor. Ha a szerver újraindul és elveszíti az állapotot, a frissesség garanciája megszűnhet. Ezért a tartós állapot, a visszaállítási eljárás és a kulcsrotáció együtt tartozik a modellhez.
 .PP
 A downgrade is láncreakció. Egy aktív támadó a biztonságos verzió helyett egy régi ajánlatot küld, és a felek azt elfogadják, mert a régi protokoll kompatibilis. A védelemhez minimális biztonsági szintet kell meghatározni, és a verziótárgyalást hitelesíteni. A korábbi kulcsok támogatása csak átmeneti, időkorlátos kivétel lehet.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l.
@@ -197,12 +223,16 @@ Régi protokoll elfogadása@A gyenge módot aktiválhatja@Minimális verzió és
 Kulcsrotáció visszavonás nélkül@A régi kulcs továbbra is használható@Lejárat és explicit visszavonás
 Állapotvesztés újraindításkor@A frissesség garanciája megszűnik@Tartós állapot és biztonságos visszaállítás
 .TE
+.ps 10
+.vs 12
 .PP
 A tesztek sorrendje is számít. Először egy érvényes munkamenetet hozunk létre, majd ugyanazt az üzenetet kétszer küldjük. A második feldolgozásnak elutasítást kell adnia. Ezután egy régi protokollt próbálunk kikényszeríteni; a rendszernek a minimális szint alatti ajánlatot meg kell tagadnia. Végül a kulcsrotációt és a visszavonást külön ellenőrizzük.
 .SH
 A modell sablonja és minta kitöltése
 .PP
 A sablon segít abban, hogy egy új rendszermodell ne csak általános mondatokból álljon. Minden sorban szerepeljen az erőforrás, a biztonsági cél, a fenyegetés, a bizalmi határ, a kontroll és a bizonyíték. A maradék kockázatot külön oszlopban kell nyilvántartani. A sablont a konkrét rendszerhez igazítjuk, de a szerkezet mindenhol ugyanaz marad.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l.
@@ -215,6 +245,8 @@ Kontroll@Konkrét technikai vagy eljárási védelem
 Bizonyíték@Teszt, review, napló, tanúsítvány vagy konfiguráció
 Maradék kockázat@A kontroll után is megmaradó veszély és elfogadás
 .TE
+.ps 10
+.vs 12
 .PP
 Minta: az erőforrás a nyilvános kulcs hirdetése, a cél a hitelesítés, a támadó az aktív kulcshelyettesítés, a határ a hálózat és a kulcstár között van. A kontroll a hitelesített tanúsítványlánc, a bizonyíték pedig a hamis kulcs elutasításának tesztje. A maradék kockázat a rossz tanúsítványlánc vagy egy kompromittált végpont. Ez a kitöltés már ellenőrizhető, mert minden állításhoz tartozik bizonyíték.
 .PP
@@ -269,6 +301,8 @@ A negatív tesztek ezt a kapcsolatot erősítik. Egy hamis kulcs elutasítása b
 A modell minta: kulcsvesztés
 .PP
 A kulcsvesztés és a kulcs kompromittálódása nem ugyanaz. Vesztéskor a jogosult sem fér hozzá a kulcshoz, így az elérhetőség sérülhet. Kompromittálódáskor egy támadó is hozzáférhet, így a bizalmasság és a hitelesítés is veszélybe kerülhet. A két eseményhez külön visszaállítási és értesítési eljárás tartozik.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l.
@@ -277,6 +311,8 @@ Kulcs elvesztése@A jogosult nem tud titkosítani vagy hitelesíteni@Tartalék k
 Kulcs kompromittálódása@A támadó olvashat vagy hamisíthat@Visszavonás, rotáció és incidensnapló
 Állapotvesztés@A frissesség garanciája megszűnhet@Tartós állapot és biztonságos újraindítás
 .TE
+.ps 10
+.vs 12
 .PP
 A visszaállítás előtt ellenőrizni kell, hogy a tartalék kulcs hiteles forrásból származik-e, és nem ugyanazt a kompromittálódott másolatot tartalmazza-e. A rotáció új kulcsot ad, de nem törli automatikusan a régi másolatokat. A visszavonás és a kulcsrotáció ezért külön lépések, és mindkettő naplózott esemény.
 .PP

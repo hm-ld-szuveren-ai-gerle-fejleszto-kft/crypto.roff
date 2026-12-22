@@ -92,6 +92,8 @@ A maradékos osztás és a reprezentánsok
 A maradékos osztás definíciója nem csak egy képlet: azt is megmondja, melyik szám a maradék. A legkisebb nemnegatív reprezentáns esetén a maradék 0 és |b| - 1 közé esik. Ezért -7 mod 13 = 6, mert -7 = -1*13 + 6. Ugyanígy -1 mod 5 = 4, mert -1 = -1*5 + 4. A kongruencia viszont nem igényli, hogy a két szám ugyanazt a kiválasztott reprezentánst használja; elég, ha a különbségük osztható a moduluszal.
 .PP
 A negatív példák azt mutatják, miért kell a konvenciót rögzíteni. Ha egy program a maradékot a -7 és 6 közötti tartományban adja meg, akkor ugyanaz az osztály két különböző reprezentánssal jelenhet meg: -7 vagy 6. A legkisebb nemnegatív reprezentáns a 6. A kódolásnál azonban a fix reprezentáns szükséges a összehasonlításhoz és a tároláshoz. A modulus 13 esetén a 6 és a -7 nem két különböző eredmény, hanem ugyanaz az osztály két neve.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l.
@@ -101,6 +103,8 @@ Kifejezés@Legkisebb nemnegatív maradék@Ellenőrzés
 17 mod 11@6@17 = 1*11 + 6
 -17 mod 11@5@-17 = -2*11 + 5
 .TE
+.ps 10
+.vs 12
 .PP
 A gcd tulajdonságai szintén egyszerűsítik a számolást. A gcd(a,b) = gcd(b,a), a gcd(a,0) = |a|, és ha k nem nulla, akkor gcd(k*a,k*b) = |k|*gcd(a,b). Ezek a szabályok lehetővé teszik, hogy közös tényezőt vonjunk ki, vagy hogy a nagyobb számot a kisebb maradékára cseréljük. A 48 és 18 esetben 48 = 2*18 + 12, 18 = 1*12 + 6, 12 = 2*6 + 0, ezért a gcd 6.
 .PP
@@ -131,6 +135,8 @@ A kriptográfiai alkalmazásokban ugyanez a fegyelem a paraméterekre is vonatko
 A kongruencia műveletei
 .PP
 A kongruencia alapműveletei könnyen ellenőrizhető. Összeadásnál a maradékokat külön-külön is vehetjük, majd összeadhatjuk őket. Szorzásnál ugyanígy járunk el. Kivonásnál a különbség maradéka is meghatározható, de a negatív maradékot a konvenció szerint pozitív reprezentánsra kell hozni. Osztásnál csak akkor járhatunk el inverz segítségével, ha az osztandó elem invertálható a modulusban.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l l.
@@ -141,6 +147,8 @@ Kivonás@5 - 9 mod 7@3@-4 = -1*7 + 3
 Hatványozás@2^5 mod 7@4@32 = 4*7 + 4
 Osztás@2*x = 1 mod 4@nincs megoldás@gcd(2,4) = 2 nem osztja az 1-et
 .TE
+.ps 10
+.vs 12
 .PP
 A táblázat utolsó sora tudatosan figyelmeztetés. A 2*x = 1 mod 4 egyenletnek nincs megoldása: a 2*x mindig páros, ezért mod 4-ben csak 0 vagy 2 maradékot adhat, az 1 pedig páratlan. Ezért az „osztunk kettővel” lépést nem szabad automatikusan elvégezni. A lineáris kongruencia általános szabálya később pontosítja, mikor létezik megoldás és hány különböző maradékosztály van.
 .PP
@@ -174,6 +182,8 @@ Ez a gondolatmenet később a véges testek és a csoportműveletek leírásán�
 A kiterjesztett algoritmus tabulálása
 .PP
 A kiterjesztett Euklidészi algoritmus működését könnyebb követni, ha minden maradékhoz együtthatópárt tárolunk. A párok azt jelentik, hogy a maradék a két eredeti szám lineáris kombinációja. A 17 és 11 esetben a táblázat a következő:
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l l.
@@ -184,6 +194,8 @@ Első maradék@6@1@-1
 Második maradék@5@-1@2
 Utolsó maradék@1@2@-3
 .TE
+.ps 10
+.vs 12
 .PP
 A 6 együtthatói 1 és -1, mert 17 - 11 = 6. Az 5 együtthatói -1 és 2, mert 11 - 6 = 11 - (17 - 11) = -17 + 2*11. Az 1 együtthatói 2 és -3, mert 6 - 5 = (17 - 11) - (-17 + 2*11) = 2*17 - 3*11. A tábla minden sora ugyanazt az invariant tartja fenn, nem csak a maradék számértékét.
 .PP
@@ -222,6 +234,8 @@ Keresse meg az 5 moduláris inverzét 11-gyel, és magyarázza meg, miért nem l
 A paraméterek dokumentálása
 .PP
 A számelméleti példák akkor válnak használhatóvá a kriptográfiában, ha a paramétereket külön dokumentáljuk. Egy paraméterjegyzék legalább a modulus vagy csoport nevét, a kulcsméretet, a generálás módját, a felhasználási célt és az érvényességi időt tartalmazza. Ha egy érték csak oktatási példa, ezt egyértelműen jelezni kell. A „teszt modulus 11” felirat megakadályozza, hogy valaki éles kulcsként másolja.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l.
@@ -233,6 +247,8 @@ Cél@Titkosítás, aláírás, kulcscsere vagy más konkrét felhasználás
 Életciklus@Lejárat, rotáció, visszavonás és kulcsvesztés kezelése
 Ellenőrzés@Tesztvektor, review, tanúsítvány vagy más bizonyíték
 .TE
+.ps 10
+.vs 12
 .PP
 A dokumentált példa tehát így nézhet ki: a modulus 11, a cél kizárólag a maradékos számolás bemutatása, és nincs éles kulcs vagy biztonsági állítás. Ezzel szemben egy RSA-paraméterjegyzékben nagy prímek, pontos kulcsméret és hiteles generálási eljárás szerepelne. A két szint nem keverhető össze. A dokumentumok közötti különbség nem formai: a kis példa eredménye nem használható biztonsági garanciaként.
 .PP

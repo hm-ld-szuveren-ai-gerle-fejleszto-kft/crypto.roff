@@ -61,6 +61,8 @@ Munkált példa
 Képzeljük el, hogy Alice és Bob egy helyi tesztrendszerben üzenetet szeretne cserélni. Alice tudja, hogy Bob nyilvános kulcsa melyik, de még nem biztos abban, hogy a kulcs valóban Bobhoz tartozik. Eve lehallgathatja a csatornát, és aktívan módosíthatja az üzeneteket. A modellben Alice és Bob végpontjai megbízhatóak, a hálózat viszont nem.
 .PP
 Először írjuk fel a követelményeket: az üzenet tartalma csak Alice és Bob számára legyen olvasható; Bobnak ki kell derítenie, ha valaki módosította; és Bobnak azonosítania kell Alice-t. Ezek külön célok. A titkosítás segíthet az elsőben, de önmagában nem adja meg a második és harmadik garanciát.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l.
@@ -70,6 +72,8 @@ Módosítás felismerése@Hitelesítés vagy AEAD@Érvénytelen adatnál hiba
 Személyazonosság@Hitelesített nyilvános kulcs vagy aláírás@A kulcs tulajdonosa igazolható
 Frissesség@Protokoll-állapot vagy számláló@A régi üzenet nem játszható vissza
 .TE
+.ps 10
+.vs 12
 .PP
 Most gondoljuk végig a támadási lépéseket. Ha Eve csak olvassa a forgalmat, a titkosítás korlátozza a kárt. Ha módosítja az üzenetet, a hitelesítésnek észre kell vennie. Ha Alice és Bob kulcsot cserél anélkül, hogy hitelesítenék egymást, Eve beillesztheti a saját kulcsait, és mindkét oldal azt hiheti, hogy egymással beszél. Ez klasszikus man-in-the-middle helyzet.
 .PP
@@ -107,6 +111,8 @@ A biztonsági céltérkép
 A biztonsági céltérkép nem egy reklámszlogen, hanem egy munkafüzet. Minden védendő erőforrást külön nevezünk meg: lehet üzenet, adatbázisrekord, kulcs, naplóbejegyzés vagy egy szolgáltatás elérhetősége. Ugyanaz a támadás eltérő hatással lehet ezekre. Egy napló módosítása például hamis auditnyomhoz vezethet, míg egy kulcs kiszivárgása a teljes titkosított forgalom bizalmasságát veszélyeztetheti. Ezért a „az adat biztonságban van” mondat önmagában használhatatlan: meg kell mondani, mely adatokról, mely szereplőktől és milyen műveletek ellen.
 .PP
 A Fenyegetési modell fejezet külön tárgyalja a támadók képességeit. Itt csak azt jegyezzük meg, hogy a modellnek tartalmaznia kell a bizalmi határokat is. A felhőben a hálózat, a virtualizáció, a tároló és az üzemeltetői API más-más határt jelölhet. A végponton a felhasználói munkamenet, a kulcstár és a naplórendszer is külön entitás. Ha ezeket összekeverjük, a védelem látszólag lefedi a rendszert, valójában viszont egy nagy, ellenőrizetlen fekete doboz marad.
+.ps 6
+.vs 7
 .TS
 tab(@), allbox;
 l l l l.
@@ -119,6 +125,8 @@ Kulcsmásolat@Kiszivárgás@Elkülönített tárolás és hozzáférés-szabály
 Szolgáltatás@Elérhetetlenné tétel@Túlterhelésvédelem és tartalék@Egészségügyi ellenőrzések
 Visszajátszott kérés@Régi művelet ismétlése@Frissesség és protokoll-állapot@Egyszeri feldolgozás
 .TE
+.ps 10
+.vs 12
 .PP
 A táblázat nem azt mondja meg, melyik algoritmust válasszuk. Azt mutatja meg, hogy a védelem hogyan válik ellenőrizhető állítássá. A titkosítás bizonyítéka nem egy kódnév, hanem például az, hogy a kulcs csak a jogosult körben érhető el, és a titkosított adatnál nincs nyílt szöveg a naplóban. A hitelesítés bizonyítéka lehet egy érvénytelen MAC teszt, de csak akkor, ha a teszt a valódi feldolgozási útvonalat éri el. A modellt ezért a megvalósításhoz, nem pedig a marketinghez kell kötni.
 .SH
@@ -204,6 +212,8 @@ A korábbi Alice–Bob példát most egy konkrét, de szándékosan leegyszerűs
 Az első lépésben a kulcs hirdetése még nem bizonyíték a tulajdonosra. Ha Alice csak egy nyilvános kulcsot küld aláírás nélkül, Eve helyettesítheti a sajátjával. A második lépésben Bobnak tehát valamilyen hitelesített útvonalra van szüksége: tanúsítványra, korábban hitelesített kulcsra vagy egy már biztonságos csatornára. A harmadik lépésben a közös titok létrejötte önmagában nem hitelesít semmit; csak azt biztosítja, hogy a megfelelő kulcsokkal rendelkezzenek, ha a korábbi lépések hibátlanok voltak.
 .PP
 A negyedik lépésben a kulcsszármaztatás különválasztja a titkosítási és hitelesítési kulcsokat, valamint a különböző munkamenetek kulcsait. Ez nem egy kozmetikai részlet: ha ugyanazt a kulcsot több célra használjuk, egy protokollhiba nagyobb területet érhet el. Az ötödik lépésben a hitelesített titkosítás a módosítást is észreveszi, de a frissességhez még mindig kell a munkamenet-azonosító és az állapotkezelés. A hatodik lépés akkor hatékony, ha a szerver vagy a kliens nem csak a csomag tartalmát, hanem a korábbi feldolgozást is nyilvántartja.
+.ps 7
+.vs 8
 .TS
 tab(@), allbox;
 l l l.
@@ -216,6 +226,8 @@ Hibás hitelesítő@A módosított adat elfogadódik@Érvénytelen hitelesítőn
 Végponti kulcsmásolat@A támadó a saját oldalán olvashat@Hozzáférés-szabályozás és észlelés
 Naplózott kulcs vagy jelszó@A titok kiszivárog@Titkok tiltása a naplókban
 .TE
+.ps 10
+.vs 12
 .PP
 A táblázat negatív tesztjei nem azt jelentik, hogy házi kriptográfiát kell írnunk. A teszt csak azt ellenőrzi, hogy a rendszer a várt hibát jelzi-e. Egy módosított bájtot tartalmazó üzenetnél a hitelesítésnek meg kell állnia; egy korábban már feldolgozott üzenetnél az állapotnak el kell utasítania; egy hamis nyilvános kulcsnál a hitelesítési láncnak meg kell szakadnia. Ha ezek közül bármelyik csendesen engedélyezett, a protokoll nem felel meg a modellnek.
 .PP
