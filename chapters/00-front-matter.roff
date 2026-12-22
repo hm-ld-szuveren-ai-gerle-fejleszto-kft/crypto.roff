@@ -2,39 +2,258 @@
 .NH
 Előszó és használati útmutató
 .SH
-Célközönség és előfeltételek
+Cél és előfeltételek
 .PP
-:3 btw, ez egy könyv, nem egy varázskalap. Aki magyar érettségi 5-ös matekszinten van, annak elég a kiindulás; a moduláris aritmetikát, az algebrát és a valószínűséget az első fejezetek újraépítik.
+:3 btw, ez egy könyv, nem egy varázskalap. Aki magyar érettségi 5-ös matekszinten van, annak elég a kiindulás; a moduláris aritmetikát, az algebrát és a valószínűséget az első fejezetek újraépítik. A cél nem az, hogy minden képletet kívülről tudjunk, hanem hogy tudjuk, miért kell, mire jó, és hol lehet elrontani.
 .PP
-A könyv modern szimmetrikus titkosítást, hash-eket, KDF-eket, Diffie–Hellmant, RSA-t, elliptikus görbéket, aláírásokat, PKI-t, protokollokat, kulcskezelést, FIPS-szabványokat és posztkvantum-irányt tárgyal. A deprecated dolgok csak akkor jönnek elő, ha a tudásépítéshez vagy a migrációhoz kellenek.
+A könyv modern szimmetrikus titkosítást, hash-eket, KDF-eket, Diffie–Hellmant, RSA-t, elliptikus görbéket, aláírásokat, PKI-t, protokollokat, kulcskezelést, FIPS-szabványokat és posztkvantum-irányt tárgyal. A deprecated dolgok csak akkor jönnek elő, ha a tudásépítéshez vagy a migrációhoz kellenek. Nem egy „vegyünk egy library-t, és minden kész” útmutató: a biztonságos rendszerhez modell, paraméter, kulcskezelés és review is kell.
+.PP
+Előfeltétel a magyar érettségi szintű matematika alapja: egész számok, osztás maradékkal, alapvető szorzás és hatványozás. A későbbi fejezetekhez hasznos a bitek, bájtok, XOR, egyszerű egyenletek és csoportok alapszintű ismerete, de ezeket külön bevezetjük. Nem kell korábbi kriptográfiai tapasztalat; a kódpéldák oktatási célokra készültek, és nem igényelnek valódi kulcsokat.
+.PP
+A fejezetek sorrendje tudatos. Először a számelmélet és az algebra adja a nyelvet, utána a fenyegetési modell dönti el, hogy egyáltalán miért kell védelem. Csak ezután jönnek a hash-ek, MAC-ek, KDF-ek, szimmetrikus módszerek és nyilvános kulcsú eljárások. A későbbi eszközfejezetek nem helyettesítik ezt az alapot: egy parancs vagy API hívás önmagában még nem biztonsági terv.
 .SH
 Hogyan olvasható
 .TP
 01–02
-Matematika és bizalom: moduláris aritmetika, algebra, valószínűség.
+Matematika és bizalom: moduláris aritmetika, algebra, valószínűség. Itt épülnek azok a fogalmak, amelyek később RSA-, DH- és ECC-szinten visszaköszönnek.
 .TP
 03–06
-Fenyegetési modell, hash, MAC, KDF és szimmetrikus titkosítás.
+Fenyegetési modell, hash, MAC, KDF és szimmetrikus titkosítás. A gyakorlati döntések itt már nem csak szimbólumok, hanem konkrét kockázatok és védekezési lehetőségek.
 .TP
 07–12
-Nyilvános kulcsú módszerek, aláírás, PKI, véletlen, protokollok és konkrét eszközök.
+Nyilvános kulcsú módszerek, aláírás, PKI, véletlen, protokollok és konkrét eszközök. Ezeknél különösen fontos a hitelesség, a frissesség és a kulcsok élettartama.
 .TP
 13–17
-LibreSSL, OpenSSH, libsodium, FIPS, biztonságos megvalósítás és capstone.
+LibreSSL, OpenSSH, libsodium, FIPS, biztonságos megvalósítás és capstone. A forráspéldák csak forrásanyagként szerepelnek; nem kell és nem szabad helyi kriptográfiai könyvtárat telepíteni vagy futtatni.
 .TP
 18
-A függelék: minden internetes forrás itt szerepel, sehol máshol.
+A függelék: minden internetes forrás itt szerepel, sehol máshol. A törzsfejezetekben nincs inline URL vagy azonosítós hivatkozás.
+.PP
+Az olvasás nem lineáris kötelesség. Ha valaki már ismer egy területet, ugorhat, de a biztonsági határokat és a munkált példákat érdemes elolvasni, mert ezek adják a közös szókincset. A gyakorlatok megoldása a feladat után rögtön szerepel: a cél nem a rejtély, hanem az, hogy lássuk, hol csúszhat el a gondolatmenet.
 .SH
-Biztonsági hatókör
+Fogalmak
+.TP
+Kriptográfiai primitív
+Egy jól definiált matematikai építőkő, például hash függvény, blokk-titkosítás vagy digitális aláírás. A primitív önmagában még nem old meg egy teljes alkalmazási problémát.
+.TP
+Protokoll
+Több szereplő által követett lépések sorozata, amely meghatározza a kulcsok, üzenetek és állapotok szabályait. A protokoll hibája akkor is lehet súlyos, ha az alatta lévő algoritmusok jók.
+.TP
+Biztonsági cél
+Amit védeni akarunk: bizalmasság, sértetlenség, elérhetőség, hitelesítés, frissesség vagy más üzleti követelmény. A cél nélkül a védelem csak találgatás.
+.TP
+Fenyegetési modell
+A szereplők, erőforrások, támadási képességek és bizalmi határok leírása. Arra válaszol, ki mit akar elérni, és mi számít elfogadható kockázatnak.
+.TP
+Megvalósítás és szabvány
+Az implementáció a konkrét kód és konfiguráció; a szabvány a követelményeket írja le. A megfelelés és a modulhitelesítés nem ugyanaz, és egyik sem pótolja a helyes használatot.
+.TP
+Tesztadat és labor
+Ismert, nyilvános bemenetekkel készült példa, amelyet helyi, ellenőrizhető környezetben lehet vizsgálni. Nem valódi jelszó, kulcs, tanúsítvány vagy távoli rendszer.
+.TP
+FIPS és CMVP
+A FIPS szabványok és ajánlások gyűjteménye; a CMVP a kriptográfiai modulok független vizsgálatának és listázásának keretrendszere. A két fogalom nem felcserélhető.
 .PP
-A laborok kizárólag helyi, tesztadatos példák. Nincs éles jelszó, valódi kulcs vagy távoli host. A capstone bevált eszközöket hív; nem házi AES-, RSA- vagy protokollimplementáció. A libsodium példája forrásalapú, mert a jelenlegi gépen nincs telepítve.
+A könyvben a nyílt szöveg, a kulcs, a nonce, a só és a hitelesítő adat nem szinonimák. A hash ujjlenyomatot készít, a MAC hitelesít, a KDF pedig kulcsanyagot származtat. Ezek a különbségek később kritikusak lesznek, mert a hasonló API-k alatt eltérő biztonsági garanciák rejtőzhetnek.
+.SH
+Munkált példa
 .PP
-:3 Real talk: a biztonság nem attól lesz cooked, hogy egy library-t berakunk, hanem attól, hogy jó modellt, jó paramétereket és jó review-t használunk.
+Képzeljük el, hogy Alice és Bob egy helyi tesztrendszerben üzenetet szeretne cserélni. Alice tudja, hogy Bob nyilvános kulcsa melyik, de még nem biztos abban, hogy a kulcs valóban Bobhoz tartozik. Eve lehallgathatja a csatornát, és aktívan módosíthatja az üzeneteket. A modellben Alice és Bob végpontjai megbízhatóak, a hálózat viszont nem.
+.PP
+Először írjuk fel a követelményeket: az üzenet tartalma csak Alice és Bob számára legyen olvasható; Bobnak ki kell derítenie, ha valaki módosította; és Bobnak azonosítania kell Alice-t. Ezek külön célok. A titkosítás segíthet az elsőben, de önmagában nem adja meg a második és harmadik garanciát.
+.TS
+tab(@), allbox;
+l l l.
+Követelmény@Eszköz@Ellenőrzés
+Titkos tartalom@Megfelelő kulcsú titkosítás@Csak a jogosult kulcsbirtokos olvashatja
+Módosítás felismerése@Hitelesítés vagy AEAD@Érvénytelen adatnál hiba
+Személyazonosság@Hitelesített nyilvános kulcs vagy aláírás@A kulcs tulajdonosa igazolható
+Frissesség@Protokoll-állapot vagy számláló@A régi üzenet nem játszható vissza
+.TE
+.PP
+Most gondoljuk végig a támadási lépéseket. Ha Eve csak olvassa a forgalmat, a titkosítás korlátozza a kárt. Ha módosítja az üzenetet, a hitelesítésnek észre kell vennie. Ha Alice és Bob kulcsot cserél anélkül, hogy hitelesítenék egymást, Eve beillesztheti a saját kulcsait, és mindkét oldal azt hiheti, hogy egymással beszél. Ez klasszikus man-in-the-middle helyzet.
+.PP
+A megoldás nem egyszerűen egy erősebb algoritmus kiválasztása. Szükség van hitelesített nyilvános kulcsokra vagy egy már hitelesített csatornára, valamint frissességi mechanizmusra. Az efemér kulcsokkal létrehozott közös titok önmagában nem hitelesítés. A teljes lépéseket tehát ellenőrizni kell: ki küldte, mióta érvényes, és milyen állapothoz tartozik.
+.PP
+A példa végén legyen egy egyszerű döntési sorrend: először azonosítsuk az erőforrást, utána a fenyegetést, csak ezután válasszunk primitívet. Ha a modellben nincs szereplő vagy képesség, a választott védelem nem felel meg a célnak. :3 cooked hiba lenne azt hinni, hogy egy „biztonságos” névű csomag ezt helyettünk elvégzi.
+.SH
+Biztonsági határok
+.PP
+A laborok kizárólag helyi, tesztadatos példák. Nincs éles jelszó, valódi kulcs vagy távoli host. A capstone bevált eszközöket hív; nem házi AES-, RSA- vagy protokollimplementáció. A libsodium példája forrásalapú, mert a jelenlegi gépen nincs telepítve. Ez a könyv nem igényel és nem engedélyez helyi kriptográfiai könyvtár telepítését vagy futtatását.
+.PP
+A példaadatok nem biztonsági garanciák. Egy ismert SHA-256 tesztvektor azt ellenőrzi, hogy egy leírt algoritmus eredménye egyezik-e az ismert értékkel; nem bizonyítja, hogy egy alkalmazás kulcskezelése jó. Hasonlóan a kis számokkal készült moduláris példák nem alkalmasak éles kulcsok generálására. A valódi paramétereket szabvány, aktuális ajánlás és környezeti kockázatelemzés alapján kell kiválasztani.
+.PP
+:3 Real talk: a biztonság nem attól lesz cooked, hogy egy library-t berakunk, hanem attól, hogy jó modellt, jó paramétereket és jó review-t használunk. A végpontok esetleges kompromittálódását sem oldja meg a legjobb algoritmus. A kulcsok másolata, a gyenge seed, a naplóba kerülő titok és a rossz hozzáférés-kezelés is a modell része.
+.TP
+Tilos a laborban
+Valódi jelszavak, kulcsok vagy tanúsítványok használata; távoli hostok megtámadása; destruktív parancsok; házi kriptográfiai könyvtár futtatása.
+.TP
+Megengedett
+Olvasás, helyi szöveges példák, ismert tesztvektorok elemzése és hibás logikai lépések összevetése.
+.TP
+Dokumentációs határ
+Az internetes források kizárólag a 18-as függelékben szerepelnek. A törzsfejezetekben nincs inline hivatkozás vagy URL.
+.SH
+Gyakorlatok
+.TP
+1
+Egy alkalmazás csak titkosítani akarja az üzeneteket, de nem ellenőrzi a küldő identitását. Sorold fel, melyik biztonsági cél marad kielégítetlen, és mi a minimális kiegészítés. Megoldás: a módosítás és a hamis személyazonosság nem feltétlenül fedezett. Hitelesített kulcshirdetés vagy aláírás kell, valamint frissességi szabály a visszajátszás ellen. A titkosítás önmagában nem bizonyítja a feladó azonososságát.
+.TP
+2
+Egy teszt azt mondja, hogy a rendszer „FIPS-kompatibilis”, de nem nevez meg modult, algoritmust és tanúsítványt. Mi hiányzik az állításból? Megoldás: egy konkrét megvalósítási állításhoz azonosítani kell a modult, az alkalmazott algoritmust és a vonatkozó vizsgálati vagy tanúsítványi státuszt. A szabványnév önmagában nem bizonyítja a modulhitelesítést, és nem helyettesíti a fenyegetési modellt.
+.SH
+A biztonsági céltérkép
+.PP
+A biztonsági céltérkép nem egy reklámszlogen, hanem egy munkafüzet. Minden védendő erőforrást külön nevezünk meg: lehet üzenet, adatbázisrekord, kulcs, naplóbejegyzés vagy egy szolgáltatás elérhetősége. Ugyanaz a támadás eltérő hatással lehet ezekre. Egy napló módosítása például hamis auditnyomhoz vezethet, míg egy kulcs kiszivárgása a teljes titkosított forgalom bizalmasságát veszélyeztetheti. Ezért a „az adat biztonságban van” mondat önmagában használhatatlan: meg kell mondani, mely adatokról, mely szereplőktől és milyen műveletek ellen.
+.PP
+A Fenyegetési modell fejezet külön tárgyalja a támadók képességeit. Itt csak azt jegyezzük meg, hogy a modellnek tartalmaznia kell a bizalmi határokat is. A felhőben a hálózat, a virtualizáció, a tároló és az üzemeltetői API más-más határt jelölhet. A végponton a felhasználói munkamenet, a kulcstár és a naplórendszer is külön entitás. Ha ezeket összekeverjük, a védelem látszólag lefedi a rendszert, valójában viszont egy nagy, ellenőrizetlen fekete doboz marad.
+.TS
+tab(@), allbox;
+l l l l.
+Erőforrás@Lehetséges fenyegetés@Alapvető védelem@Bizonyíték
+Üzenettartalom@Lehallgatás@Titkosítás@Titkosított tárolás és kulcs-hozzáférés
+Üzenet integritása@Aktív módosítás@AEAD vagy MAC@Hiba érvénytelen hitelesítőnál
+Auditnapló@Törlés vagy átírás@Hitelesített napló és védett tárolás@Egymásra épülő, hitelesített bejegyzések
+Nyilvános kulcs@Hamisítás@Tanúsítvány vagy más hitelesítés@Ellenőrzött lánc
+Kulcsmásolat@Kiszivárgás@Elkülönített tárolás és hozzáférés-szabályozás@Naplózott, korlátozott használat
+Szolgáltatás@Elérhetetlenné tétel@Túlterhelésvédelem és tartalék@Egészségügyi ellenőrzések
+Visszajátszott kérés@Régi művelet ismétlése@Frissesség és protokoll-állapot@Egyszeri feldolgozás
+.TE
+.PP
+A táblázat nem azt mondja meg, melyik algoritmust válasszuk. Azt mutatja meg, hogy a védelem hogyan válik ellenőrizhető állítássá. A titkosítás bizonyítéka nem egy kódnév, hanem például az, hogy a kulcs csak a jogosult körben érhető el, és a titkosított adatnál nincs nyílt szöveg a naplóban. A hitelesítés bizonyítéka lehet egy érvénytelen MAC teszt, de csak akkor, ha a teszt a valódi feldolgozási útvonalat éri el. A modellt ezért a megvalósításhoz, nem pedig a marketinghez kell kötni.
+.SH
+Jelölések és példaellenőrzés
+.PP
+A későbbi fejezetekben gyakran ugyanazt a betűt többféle szerepre használjuk. Itt egy közös jelöléslistát adunk, hogy a munkált példák ne legyenek homályosak. A kulcs legyen K, a nyílt szöveg P, a titkosított szöveg C, a hash pedig H. A nonce N, a kapcsolódó adat A, a hitelesítő pedig T. Ezek csak jelölések: nem jelentik azt, hogy minden protokoll ugyanazt a szerkezetet használja. A pontos definíciót mindig a fejezet adja meg.
+.TP
+H(P)
+Egy hash függvény P bemenetének fix méretű ujjlenyomata. A kulcs nélküli hash nem titkosít.
+.TP
+E(K,P)
+K kulccsal titkosított P nyílt szöveg. A mód és a paraméterek nélkül az állítás nem teljes.
+.TP
+V(K,M,T)
+Egy hitelesítő ellenőrzése K kulccsal és M üzenetre. A sikeres ellenőrzés azt jelzi, hogy a küldő a K birtokosának megfelelő tudással rendelkezik, nem azt, hogy a végpont nem fertőzött.
+.TP
+KDF(I,S,P)
+Kulcsanyag származtatása bemenetből, sóból és paraméterekből. A névben szereplő P itt paraméterhalmazt jelölhet, nem jelszót.
+.PP
+Egy példaellenőrzés négy lépésből áll. Először rögzítjük a bemenetet pontosan: bájtsorozat, kódolás és a bájtok hossza. Másodszor a műveletet: hash, MAC vagy KDF. Harmadszor a paramétereket: algoritmus, kulcsméret, só, nonce vagy iterációk. Negyedszer az eredményt: fix hexadecimális sorozat, hibaüzenet vagy elfogadott állapot. Ha valamelyik lépés hiányzik, az eredmény nem reprodukálható.
+.PP
+A reprodukálhatóság nem azonos a biztonsággal. Egy ismert tesztvektor azt mutatja, hogy a leírás és az implementáció ugyanazt a bemenetet és műveletet kezeli. Nem mondja meg, hogy a kulcsot véletlenül generálták-e, hogy a nonce egyedi volt-e, vagy hogy a protokoll nem játszható-e vissza. Ezért minden munkált példánál külön jelöljük a matematikai eredményt és a biztonsági következtetést.
+.nf
+Alice -- kulcshirdetés --> Bob
+Eve -- hamis kulcshirdetés --> Alice
+Eve -- hamis kulcshirdetés --> Bob
+Alice és Bob -- közös titok --> csak Alice és Bob, ha a kulcsok hitelesítve vannak
+.fi
+.PP
+A fenti vázlat tudatosan nem tartalmaz működő protokollt. A cél az, hogy lássuk: a kulcscsere nem egyetlen művelet, hanem több üzenet és állapot művelete. A hitelesítés hiánya esetén Eve a két hirdetést külön-külön módosíthatja. A hitelesítés jelenlétében valamelyik hamis hirdetésnek meg kell buknia. A frissesség külön kérdés marad, mert egy korábban érvényes, de már visszavont kulcs is újra felbukkanhat.
+.SH
+A protokoll ellenőrzési listája
+.PP
+Minden protokollleíráshoz tartsuk be a következő sorrendet. Először nevezzük meg a szereplőket és a bizalmi határt. Utána írjuk le az üzenetek sorrendjét, a kulcsok eredetét és az állapotokat. Végül külön sorban szerepeljen, mi történik hibánál: a rendszer zárjon le, vagy folytathat-e egy kevésbé biztonságos móddal. A fail closed elv itt azt jelenti, hogy egy hitelesítési hiba nem válhat automatikusan nyílt üzemmóddá.
+.TP
+1. Célok
+Bizalmasság, sértetlenség, hitelesítés, frissesség, elérhetőség: melyik kötelező, és melyik csak kívánatos?
+.TP
+2. Fenyegetések
+Lehallgatás, módosítás, hamisítás, visszajátszás, downgrade és végponti kompromittálás: melyik szerepel a modellben?
+.TP
+3. Kulcsok
+Hol jön létre a kulcs, ki tárolja, meddig érvényes, és hogyan történik a visszavonás?
+.TP
+4. Állapot
+Mely üzenetek tartoznak ugyanahhoz a munkamenethez? Hogyan akadályozza meg a rendszer a régi üzenetek újraélését?
+.TP
+5. Hibakezelés
+Mit lát a felhasználó és a napló? A hiba részletei felfedhetnek-e kulcs vagy protokoll információt?
+.PP
+A lista nem helyettesíti a konkrét elemzést, de megakadályozza, hogy egy üres „biztonságos protokoll” felirat bekerüljön a specifikációba. Egy jó review minden pontot külön ellenőriz, és megkérdőjelezi a rejtett feltételeket. :3 btw, a képernyőn zöld pipa még nem bizonyíték, ha a modellnek nincs neve és dátuma.
+.SH
+A könyv használata csapatban
+.PP
+A fejezetek nem csak egyéni tanulásra valók. Egy fejlesztőcsapatban használható közös nyelvként is: a matematikai alapok után mindenki ugyanazokat a kifejezéseket érti. A munkált példákhoz kapcsolódó döntési jegyzetekben rögzíthető, hogy ki vette fel a fenyegetést, ki ellenőrizte a védekezést, és milyen bizonyíték alapján zárták le a pontot. Ez különösen akkor hasznos, ha a rendszer később frissül, és egy korábbi feltételezés már nem igaz.
+.TP
+Fejlesztő
+A megvalósítást és a negatív teszteket készíti el. Nem választja meg egyedül a biztonsági célokat.
+.TP
+Architekt
+A bizalmi határokat és a kulcskezelést írja le. A döntést dokumentálja, nem csak a kódot látja.
+.TP
+Reviewer
+Függetlenül ellenőrzi a modellt, a paramétereket, a hibakezelést és a naplókat. A review nem azonos a teszt futtatásával.
+.TP
+Üzemeltető
+A hozzáféréseket, frissítéseket és észlelést biztosítja. A kulcsok életciklusát együtt követi a fejlesztéssel.
+.PP
+A csapatmunka egyik leggyakoribb hibája a feltételezés rejtése. Ha egy protokoll azt feltételezi, hogy a felhasználó eszköze megbízható, ezt írjuk le. Ha a kulcstár hardveres védelmet biztosít, annak korlátait is jegyezzük fel. A dokumentáció akkor jó, ha egy új munkatárs is meg tudja különböztetni a tényt a feltételezéstől. A :3 nem dísz, hanem emlékeztető: ne hagyjuk cooked állapotban a biztonsági állítást.
+.SH
+A példa újracsomagolása: üzenetküldés
+.PP
+A korábbi Alice–Bob példát most egy konkrét, de szándékosan leegyszerűsített protokollvázlatra bontjuk. A vázlat nem működő kód és nem helyettesíti a későbbi protokollfejezeteket. A cél az, hogy lássuk, hol kell a hitelesítés, hol kell az állapot, és hol kell a hibakezelés. A szereplők továbbra is Alice, Bob és Eve; a csatorna nyilvános, a végpontok pedig a modellben megbízhatóak.
+.nf
+1. Alice hirdeti a nyilvános kulcsát és egy munkamenet-azonosítót.
+2. Bob ellenőrzi a kulcs hitelességét, majd választ egy saját kulcsot.
+3. Bob a hitelesített kulcsokkal létrehoz egy közös titkot.
+4. Alice és Bob külön származtat kulcsokat a különböző célokra.
+5. Az üzeneteket hitelesített titkosítással küldik, a munkamenet-azonosítóval együtt.
+6. Bob minden üzenetet csak egyszer fogad el, és a régi állapotokat nem írja felül véletlenszerűen.
+.fi
+.PP
+Az első lépésben a kulcs hirdetése még nem bizonyíték a tulajdonosra. Ha Alice csak egy nyilvános kulcsot küld aláírás nélkül, Eve helyettesítheti a sajátjával. A második lépésben Bobnak tehát valamilyen hitelesített útvonalra van szüksége: tanúsítványra, korábban hitelesített kulcsra vagy egy már biztonságos csatornára. A harmadik lépésben a közös titok létrejötte önmagában nem hitelesít semmit; csak azt biztosítja, hogy a megfelelő kulcsokkal rendelkezzenek, ha a korábbi lépések hibátlanok voltak.
+.PP
+A negyedik lépésben a kulcsszármaztatás különválasztja a titkosítási és hitelesítési kulcsokat, valamint a különböző munkamenetek kulcsait. Ez nem egy kozmetikai részlet: ha ugyanazt a kulcsot több célra használjuk, egy protokollhiba nagyobb területet érhet el. Az ötödik lépésben a hitelesített titkosítás a módosítást is észreveszi, de a frissességhez még mindig kell a munkamenet-azonosító és az állapotkezelés. A hatodik lépés akkor hatékony, ha a szerver vagy a kliens nem csak a csomag tartalmát, hanem a korábbi feldolgozást is nyilvántartja.
+.TS
+tab(@), allbox;
+l l l.
+Hiba a vázlatban@Mit láthat a támadó@Mit kell tenni
+Nyilvános kulcs helyettesítése@Alice vagy Bob más kulcsot használ@Hitelesített kulcshirdetés
+Ugyanaz az üzenet kétszer@A művelet kétszer hajtódik végre@Egyszeri feldolgozás és állapot
+Régebbi munkamenet újraélés@A régi kulcs vagy azonosító elfogadódik@Érvényességi idő és visszavonás
+Downgrade ajánlat@A gyenge módot kényszerítik@Verziótárgyalás minimális biztonsági szinttel
+Hibás hitelesítő@A módosított adat elfogadódik@Érvénytelen hitelesítőnél megállás
+Végponti kulcsmásolat@A támadó a saját oldalán olvashat@Hozzáférés-szabályozás és észlelés
+Naplózott kulcs vagy jelszó@A titok kiszivárog@Titkok tiltása a naplókban
+.TE
+.PP
+A táblázat negatív tesztjei nem azt jelentik, hogy házi kriptográfiát kell írnunk. A teszt csak azt ellenőrzi, hogy a rendszer a várt hibát jelzi-e. Egy módosított bájtot tartalmazó üzenetnél a hitelesítésnek meg kell állnia; egy korábban már feldolgozott üzenetnél az állapotnak el kell utasítania; egy hamis nyilvános kulcsnál a hitelesítési láncnak meg kell szakadnia. Ha ezek közül bármelyik csendesen engedélyezett, a protokoll nem felel meg a modellnek.
+.PP
+A megvalósítási határ itt is éles. Nem írunk saját AES-, RSA-, SHA- vagy protokollimplementációt, és nem futtatunk libsodium, LibreSSL, OpenSSH vagy GPG könyvtárat. A library forráskódja forrásanyagként olvasható, de a példák nem igénylik a telepítést. A valódi rendszerben bevált, karbantartott eszközöket, világos kulcskezelést és független review-t kell használni. A FIPS 140-3 például a kriptográfiai modul vizsgálatát írja le; nem igazolja egy teljes protokoll helyességét vagy egy alkalmazás konfigurációját.
+.PP
+A FIPS 199 és FIPS 200 a biztonsági besorolást és a minimumkövetelményeket segítik, de ezek sem helyettesítik a konkrét fenyegetési modellt. Egy együttműködő rendszerben a kulcsok, a tanúsítványok és a naplók is részei a hatókörnek. Ha egy kontroll csak papíron létezik, a modell csak papíron optimista. :3 cooked, ha a pecsét helyettesíti a bizonyítékot.
+.SH
+A döntési jegyzet szerkezete
+.PP
+Minden jelentősebb döntéshez érdemes rövid jegyzetet készíteni. A jegyzet első sora a kérdés: mit akarunk elérni, és miért most. A második sora a modellt írja le, beleértve a feltételezéseket és a kizárásokat. A harmadik sora a választott megoldást és annak korlátait mutatja. A negyedik sora azt mondja meg, milyen bizonyíték alapján tekintjük a döntést elfogadhatónak. Ez a szerkezet később review-nál és migrációnál is hasznos.
+.TP
+Kérdés
+Egy mondatban leírja a problémát, például azt, hogy egy régi kulcsot hogyan kell leváltani anélkül, hogy a meglévő munkameneteket megszakítanánk.
+.TP
+Modell
+Felsorolja a szereplőket, az erőforrásokat, a támadói képességeket és a bizalmi határokat. A feltételezéseket nem hallgatólagosan tartja fenn.
+.TP
+Döntés
+Nevez meg egy konkrét megoldást, paramétert és üzemmódot. Ha több lehetőség van, indokolja a választást és a kockázatokat.
+.TP
+Bizonyíték
+Megadja a teszteket, a review-t, a naplózott eseményeket vagy a tanúsítványi státuszt, amely alapján a döntés ellenőrizhető.
+.TP
+Korlát
+Leírja, mi történik végponti kompromittálás, kulcsvesztés vagy szabványfrissítés esetén. A maradék kockázatot nem rejti el.
+.PP
+A jegyzet nem kötelező dokumentációs formalitás. Segít abban, hogy egy későbbi módosítás ne változtassa meg észrevétlenül a biztonsági feltételeket. Ha egy új szolgáltató vagy új hálózati szegmens bekerül, a modellt újra kell írni, nem csak a kódot frissíteni. A :3 btw azért maradjon meg, hogy emlékeztessen: a dokumentáció is része a védelemnek, nem csak a kód.
 .SH
 Forráspolitika
 .PP
-Bármely az internetről elérhető forrás használható. A törzsfejezetekben nincs inline hivatkozás vagy URL; minden forrás kizárólag a 18-as függelékben szerepel egyedi azonosítóval, verzióval és UTC lekérdezési dátummal.
+Bármely az internetről elérhető forrás használható a könyv készítésekor, de a törzsfejezetekben nincs inline hivatkozás vagy URL. Minden forrás kizárólag a 18-as függelékben szerepel egyedi azonosítóval, verzióval és UTC lekérdezési dátummal. Ez a szabály szerzői határ, nem esztétikai trükk: így különválik a matematikai leírás és a forrásnyilvántartás.
+.PP
+A forrás státusza is számít. Egy visszavont szabvány, egy régi kiadás vagy egy projekt oldalán szereplő változatszám nem automatikusan aktuális ajánlás. A könyv a lekérdezési dátumhoz köti az állítást, és a későbbi frissítéshez nem feltételezi, hogy ugyanaz a forrás változatlan marad.
 .SH
 A könyv ígérete
 .PP
-A végén az olvasó nem azt mondja, hogy „működik valahogy”, hanem hogy tudja, mit miért használ, hol a határ, és hogyan kellene biztonságosan megvalósítani egy kis eszközt. :3
+A végén az olvasó nem azt mondja, hogy „működik valahogy”, hanem hogy tudja, mit miért használ, hol a határ, és hogyan kellene biztonságosan megvalósítani egy kis eszközt. A példák nem titkos kulcsokat, hanem döntési lépéseket mutatnak be. :3
+.SH
+Összefoglaló
+.PP
+A könyv útmutatója: először a matematikai nyelvet, utána a fenyegetési modellt, csak ezután a konkrét primitíveket és eszközöket tanuljuk. A biztonság modell, paraméter, megvalósítás és kulcskezelés együttese. A labor kizárólag helyi, tesztadatos példákat használ; a források kizárólag a függelékben szerepelnek.
